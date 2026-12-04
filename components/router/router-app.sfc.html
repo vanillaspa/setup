@@ -1,0 +1,302 @@
+<template>
+    <header>
+        <div class="navbar-container">
+            <div class="navbar-brand">
+                <a href="/" class="home-link" aria-label="Startseite">
+                    <span class="logo"><i class="fa fa-home" aria-hidden="true"></i></span>
+                </a>
+            </div>
+            <router-hamburger aria-expanded="false" aria-controls="router-nav-menu"></router-hamburger>
+            <nav id="router-nav-menu" class="nav-menu" aria-label="Hauptnavigation">
+                <ul>
+                    <li><a href="/plan" class="nav-link">Plan</a></li>
+                    <li><a href="/execute" class="nav-link">Execute</a></li>
+                    <li><a href="/monitor" class="nav-link">Monitor</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+    <main aria-live="polite" aria-busy="false"></main>
+</template>
+
+<script>
+    (function patchPushStateIIFE(history) {
+        const pushStateOriginal = history.pushState;
+        history.pushState = function patchedPushState(state, unused, url) {
+            pushStateOriginal.call(history, state, unused, url);
+            dispatchEvent(new Event('pushstate'));
+        };
+    })(window.history); // patching history.pushState to fire pushstate Event
+
+    const _sitemap = {
+        "/": "project-home",
+        "/plan": "project-plan",
+        "/execute": "project-execute",
+        "/monitor": "project-monitor",
+        "/plan/templates": "project-templates",
+        "/plan/rules": "project-rules",
+    };
+    const hamburger = shadowDocument.querySelector("router-hamburger");
+    const navMenu = shadowDocument.querySelector(".nav-menu");
+    const main = shadowDocument.querySelector("main");
+    const create404 = () => document.createElement("error-404");
+
+    function applyFallbackA11y(el, fallbackPath) {
+        if (!el || !fallbackPath) return;
+        el.state = { ...(el.state || {}), fallbackPath};
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+    }
+
+    function setMenuOpen(isOpen) {
+        hamburger.classList.toggle("open", isOpen);
+        navMenu.classList.toggle("open", isOpen);
+        hamburger.setAttribute("aria-expanded", String(isOpen));
+    }
+
+    function normalizeSlashes(pathname) {
+        const parts = String(pathname || "").split("/").filter(Boolean);
+        return parts.length ? `/${parts.join("/")}` : "/";
+    }
+
+    function findMatchingSitemapPath(pathname) {
+        let candidate = pathname;
+        while (candidate.length > 1) {
+            if (Object.hasOwn(_sitemap, candidate)) return candidate;
+            const lastSlash = candidate.lastIndexOf("/");
+            candidate = lastSlash <= 0 ? "/" : candidate.slice(0, lastSlash);
+        }
+        return Object.hasOwn(_sitemap, "/") ? "/" : null;
+    }
+
+    function createElementTree(pathname) {
+        if (!pathname) return create404();
+
+        const normalized = normalizeSlashes(pathname);
+        if (normalized !== pathname) {
+            history.replaceState(null, null, normalized);
+            return createElementTree(normalized);
+        }
+
+        const matchedPath = findMatchingSitemapPath(pathname);
+        if (!matchedPath) return create404();
+
+        const isPartialMatch = matchedPath !== pathname;
+        if (isPartialMatch) {
+            history.replaceState(null, null, matchedPath);
+        }
+
+        if (matchedPath === "/") {
+            const homeTag = _sitemap["/"];
+            if (!homeTag || !customElements.get(homeTag)) return create404();
+            const homeEl = document.createElement(homeTag)
+            if (isPartialMatch) applyFallbackA11y(homeEl, pathname);
+            return homeEl;
+        }
+
+        let currentPath = "";
+        let root = null;
+        let parent = null;
+        let failedAtPath = null;
+
+        for (const part of matchedPath.split("/").filter(Boolean)) {
+            currentPath += `/${part}`;
+            const tagName = _sitemap[currentPath];
+            if (!tagName || !customElements.get(tagName)) {
+                failedAtPath = currentPath;
+                break;
+            }
+            const el = document.createElement(tagName);
+            if (!root) {
+                root = el;
+            } else {
+                parent.appendChild(el);
+            }
+            parent = el;
+        }
+
+        if (!root) return create404()
+
+        const fallback = failedAtPath || (isPartialMatch ? pathname : null);
+        if (fallback) applyFallbackA11y(parent, fallback);
+
+        return root;
+    }
+
+    function updateActiveNavLink() {
+        shadowDocument.querySelectorAll(".nav-link").forEach((link) => {
+            const isActive = location.pathname.includes(link.getAttribute("href"));
+            link.classList.toggle("active", isActive);
+            if (isActive) {
+                link.setAttribute("aria-current", "page");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        });
+    }
+
+    hamburger.addEventListener("click", function onHamburgerClicked(e) {
+        e.preventDefault();
+        setMenuOpen(!navMenu.classList.contains("open"));
+    });
+
+    shadowDocument.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", function onLinkClicked(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const anchor = e.currentTarget;
+            let targetPath = anchor.classList.contains("active") ? "/" : anchor.getAttribute("href");
+            setMenuOpen(false);
+            history.pushState(null, null, targetPath);
+        });
+    });
+
+    ["popstate", "pushstate", "routerloaded"].forEach((eventType) => {
+        addEventListener(eventType, function onHistory(e) {
+            main.setAttribute("aria-busy", "true");
+            let nestedElement = createElementTree(location.pathname);
+            if (!nestedElement) {
+                main.setAttribute("aria-busy", "false");
+                return
+            };
+            main.replaceChildren(nestedElement);
+            updateActiveNavLink();
+            main.setAttribute("aria-busy", "false");
+        });
+    });
+
+    dispatchEvent(new Event('routerloaded'));
+</script>
+
+<style>
+    :host {
+        --bg: #071400;
+        --bg-panel: rgba(0, 30, 0, 0.85);
+        --border: rgba(180, 150, 30, 0.55);
+        --border-bright: rgba(212, 175, 55, 0.75);
+        --accent: #d4af37;
+        --accent-light: #f0d060;
+        --text: #f5e9b0;
+        --text-muted: #cce89a;
+        --text-faint: #7aaa50;
+        display: block;
+        font-family: 'Inter Variable', monospace;
+    }
+
+    header {
+        color: var(--text);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(135deg, var(--bg-panel) 0%, var(--bg) 100%);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.32);
+        backdrop-filter: blur(8px);
+
+        .navbar-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+            padding: 0 1rem;
+            gap: 0.75rem;
+
+            .navbar-brand {
+                font-size: 1rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+
+                .home-link {
+                    text-decoration: none;
+                    color: var(--text);
+                }
+
+                .logo {
+                    color: var(--accent-light);
+                }
+            }
+
+            .nav-menu {
+                position: fixed;
+                inset: 60px 0 auto 0;
+                background: var(--bg-panel);
+                border-top: 1px solid var(--border);
+                border-bottom: 1px solid var(--border);
+                transform: translateX(-100%);
+                transition: transform 0.25s ease;
+                backdrop-filter: blur(8px);
+                z-index: 99;
+
+                &.open {
+                    transform: translateX(0);
+                }
+
+                ul {
+                    list-style: none;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                li+li {
+                    border-top: 1px solid rgba(212, 175, 55, 0.16);
+                }
+
+                .nav-link {
+                    display: block;
+                    padding: 0.95rem 1rem;
+                    color: var(--text-muted);
+                    text-decoration: none;
+                    transition: background 0.2s ease, color 0.2s ease;
+
+                    &:hover,
+                    &.active {
+                        background: rgba(212, 175, 55, 0.1);
+                        color: var(--accent-light);
+                    }
+                }
+            }
+        }
+    }
+
+    main {
+        width: 100%;
+        margin: 0 auto;
+    }
+
+    @media (min-width: 769px) {
+        header .navbar-container {
+            height: 70px;
+            padding: 0 1.5rem;
+
+            .nav-menu {
+                position: static;
+                display: flex;
+                align-items: center;
+                background: transparent;
+                border: 0;
+                transform: none;
+                backdrop-filter: none;
+
+                ul {
+                    display: flex;
+                    gap: 0.35rem;
+                }
+
+                li+li {
+                    border-top: 0;
+                }
+
+                .nav-link {
+                    padding: 0.6rem 0.9rem;
+                    border-radius: 999px;
+                    border: 1px solid transparent;
+
+                    &.active {
+                        border-color: var(--border-bright);
+                    }
+                }
+            }
+        }
+    }
+</style>

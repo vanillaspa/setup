@@ -1,0 +1,72 @@
+<template>
+    <aside class="fallback-notice" hidden tabindex="-1" aria-label="Hinweis zur aufgerufenen Unterseite">
+        <p>
+            Die Unteransicht für <code class="fallback-path"></code> ist nicht verfügbar.
+            Es wird stattdessen die übergeordnete Ansicht angezeigt.
+        </p>
+        <button type="button" class="dismiss-fallback">Hinweis ausblenden</button>
+    </aside>
+
+    <section aria-label="Vorlagen">
+        <h2>Vorlagen</h2>
+        <slot></slot>
+    </section>
+</template>
+
+<script>
+    const host = shadowDocument.host;
+    const notice = shadowDocument.querySelector(".fallback-notice");
+    const pathEl = shadowDocument.querySelector(".fallback-path");
+    const dismissBtn = shadowDocument.querySelector(".dismiss-fallback");
+
+    dismissBtn.addEventListener("click", () => {
+        const { fallbackPath, ...rest } = host.state || {};
+        host.state = Object.keys(rest).length ? rest : null;
+    });
+
+    host.render = (state) => {
+        const fallbackPath = state?.fallbackPath;
+
+        if (!fallbackPath) {
+            notice.hidden = true;
+            pathEl.textContent = "";
+            return;
+        }
+
+        pathEl.textContent = fallbackPath;
+        notice.hidden = false;
+
+        requestAnimationFrame(() => {
+            notice.focus({ preventScroll: true });
+        });
+    };
+</script>
+
+<style>
+    :host {
+        display: block;
+        padding: 1.5rem;
+    }
+
+    aside {
+        padding: 1rem;
+    }
+
+    .fallback-notice {
+        margin-bottom: 1rem;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--border-bright, rgba(212, 175, 55, 0.75));
+        border-radius: 0.5rem;
+        background: var(--bg-panel, rgba(0, 30, 0, 0.85));
+    }
+
+    .fallback-notice:focus {
+        outline: 2px solid var(--accent-light, #f0d060);
+        outline-offset: 2px;
+    }
+
+    .fallback-notice code {
+        color: var(--accent-light, #f0d060);
+        word-break: break-word;
+    }
+</style>

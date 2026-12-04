@@ -1,0 +1,45 @@
+<template>
+    <nav class="tabs">
+        <ul>
+            <li><a href="/plan/templates" class="nav-link" id="templatesBtn">Templates</a></li>
+            <li><a href="/plan/rules" class="nav-link" id="rulesBtn">Rules</a></li>
+        </ul>
+    </nav>
+    <div id="tab">
+        <slot>
+            <p>Zum Planen bite zuerst Fachereignisse unter Templates und dann Regeln unter Rules erstellen.</p>
+        </slot>
+    </div>
+</template>
+
+<script>
+    const links = shadowDocument.querySelectorAll(".nav-link");
+    links.forEach((a) => {
+        a.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            let a = e.target.closest("a");
+            let pathname = a.getAttribute("href");
+            if (a.classList.contains("active")) {
+                pathname = "/plan";
+            }
+            history.pushState(null, null, pathname);
+        });
+    });
+
+    shadowDocument.querySelector(".nav-link.active")?.classList.remove("active");
+    for (let a of shadowDocument.querySelectorAll('.nav-link')) {
+        if (location.pathname.includes(a.getAttribute("href"))) {
+            a.classList.add("active");
+            break;
+        }
+    }
+</script>
+
+<style>
+    .nav-link:hover,
+    .nav-link.active {
+        background: rgba(212, 175, 55, 0.1);
+        color: var(--accent-light);
+    }
+</style>

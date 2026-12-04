@@ -1,0 +1,57 @@
+<template>
+    <div class="hamburger">
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+    </div>
+</template>
+
+<style>
+    :host {
+        cursor: pointer;
+        padding: 0.25rem;
+        border: 1px solid rgba(212, 175, 55, 0.3);
+        border-radius: 999px;
+        background: rgba(212, 175, 55, 0.08);
+    }
+
+    .hamburger {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 0.35rem;
+
+        .hamburger-line {
+            width: 20px;
+            height: 2px;
+            background-color: #f0d060;
+            border-radius: 2px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: center center;
+        }
+    }
+
+    :host(:hover) {
+        border-color: rgba(212, 175, 55, 0.8);
+    }
+
+    :host(.open) {
+        .hamburger-line:nth-child(1) {
+            transform: translateY(6px) rotate(45deg);
+        }
+
+        .hamburger-line:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger-line:nth-child(3) {
+            transform: translateY(-6px) rotate(-45deg);
+        }
+    }
+
+    @media (min-width: 769px) {
+        :host {
+            display: none;
+        }
+    }
+</style>

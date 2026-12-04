@@ -1,0 +1,5 @@
+@font-face {
+    font-family: "Inter Variable";
+    src: url('./InterVariable.ttf') format("truetype");
+    font-display: swap;
+}
