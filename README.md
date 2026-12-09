@@ -68,7 +68,7 @@ npm run preview
 5. loading runtime modules and exposing them on `window`
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/vanillaspa/setup/refs/heads/main/.github/assets/demo.gif" alt="app-counter.sfc.html Live-Demo" width="720" />
+  <img src="https://raw.githubusercontent.com/vanillaspa/setup/refs/heads/main/assets/demo.gif" alt="app-counter.sfc.html Live-Demo" width="720" />
 </p>
 
 This project uses `import.meta.glob('/src/components/**/*.sfc.html', { eager: true, query: '?raw' })` to register file-based components automatically.
