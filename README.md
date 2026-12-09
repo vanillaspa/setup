@@ -48,10 +48,10 @@ npm run preview
 
 ## What’s included
 
-- `src/main.js` – app entry point
-- `src/components/` – collection of `.sfc.html` web component files
-- `src/styles/` – global CSS and Tailwind styles
-- `@vanillaspa/web-components` – automatic component registration
+- `scripts/setup.js` – app entry point
+- `components/` – collection of `.sfc.html` web component files
+- `stylesheets/` – global CSS, Fontawesome and Tailwind styles
+- `@vanillaspa/web-components` – mastering customElements and shadowRoot
 - `@vanillaspa/event-bus` – app-wide event messaging
 - `@vanillaspa/sqlite-database` – SQLite OPFS persistence with worker support
 - HTTPS support via `@vitejs/plugin-basic-ssl`
@@ -60,10 +60,10 @@ npm run preview
 
 ## How it works
 
-`src/main.js` bootstraps the app by:
+`scripts/setup.js` bootstraps the app by:
 1. importing the shared web-components runtime
 2. converting Tailwind CSS into a shadow-safe stylesheet
-3. auto-registering every `src/components/**/*.sfc.html` file
+3. auto-registering every `components/**/*.sfc.html` file
 4. rendering the root component `router-app`
 5. loading runtime modules and exposing them on `window`
 
@@ -79,62 +79,11 @@ This project uses `import.meta.glob('/src/components/**/*.sfc.html', { eager: tr
 
 Each `.sfc.html` file contains a top-level `<template>`, `<script>`, and `<style>` block.
 
-Example:
-
-```html
-<template>
-  <button id="donate-btn">Donate to VanillaSPA</button>
-</template>
-
-<script>
-function sendDonation(email, currency) {
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = 'https://www.paypal.com/cgi-bin/webscr';
-
-  const params = {
-    cmd: '_donations',
-    business: email,
-    currency_code: currency,
-    item_name: 'Support VanillaSPA Development',
-  };
-
-  for (const [key, value] of Object.entries(params)) {
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = key;
-    input.value = value;
-    form.appendChild(input);
-  }
-
-  document.body.appendChild(form);
-  form.submit();
-  document.body.removeChild(form);
-}
-
-const button = shadowDocument.querySelector('#donate-btn');
-button.addEventListener('click', () => {
-  sendDonation('robert.meissner@outlook.com', 'EUR');
-});
-</script>
-
-<style>
-button {
-  background: #0070ba;
-  color: white;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-}
-</style>
-```
-
+See the [router-app](https://raw.githubusercontent.com/vanillaspa/setup/refs/heads/main/components/router/router-app.sfc.html).
 ### Component location
 
-Place components under `src/components/`.
-A custom element named `<app-start>` can live at `src/components/app/app-start.sfc.html`, but the folder structure is flexible as long as the file name follows custom element conventions.
+Place components under `components/`.
+A custom element named `<app-start>` can live at `components/app/app-start.sfc.html`, but the folder structure is flexible as long as the file name follows custom element conventions.
 
 ---
 
@@ -166,7 +115,7 @@ These APIs are exposed globally from the modules imported in `src/main.js`.
 ## Recommended workflow
 
 - Use VS Code for editing and live reload
-- Add components under `src/components/`
+- Add components under `components/`
 - Keep styles inside each `.sfc.html` for scoped behavior
 - Use `eventbus` for cross-component communication
 - Use `sqlite` for persistent local data
