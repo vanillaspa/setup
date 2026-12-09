@@ -1,4 +1,4 @@
-# Vanilla SPA Boilerplate
+# Welcome to The Setup
 
 A minimal, modern starter for WebComponents-based single page applications using Vite, Tailwind, an event bus, and a local SQLite-powered data layer.
 
@@ -11,7 +11,7 @@ This repository demonstrates how to build a real browser-first app with:
 
 ---
 
-## Why this boilerplate?
+## Why this setup?
 
 Vanilla SPA is designed for developers who want more control than a framework offers, without losing modern app capabilities.
 
@@ -35,8 +35,8 @@ It is:
 Prerequisite: [Install git](https://git-scm.com/install/windows), start git bash inside your project folder and...
 
 ```bash
-git clone https://github.com/vanillaspa/boilerplate.git
-cd boilerplate
+git clone https://github.com/vanillaspa/setup.git
+cd setup
 touch .env && echo VITE_USE_SSL=true > .env
 npm install
 npm run dev
