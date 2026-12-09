@@ -1,23 +1,64 @@
 /**
- * @fileoverview Application entry point for the @vanillaspa/boilerplate.
- *
- * Boot sequence:
- * 1. Every raw component from the @vanillaspa/components-library will be
- *    registered. The shared @vanillaspa/web-components runtime is imported. 
- * 2. The Tailwind stylesheet is converted into a `CSSStyleSheet` and passed to
- *    the component registry.
- * 3. All custom `.sfc.html` files under `/src/components` are discovered with
- *    `import.meta.glob(...)` and registered with the tailwindSheet.
- * 4. Optional runtime modules are loaded in parallel and exposed on `window`
- *    under their exported `name` value or alias.
+ * @fileoverview Application entry point for the @vanillaspa/setup.
  *
  * @module main
  */
-import { registerComponents } from '@vanillaspa/web-components'; // always starts with import;
-import '@fortawesome/fontawesome-free/css/all.min.css'; // make it available
-import hostCss from '../stylesheets/host.css?inline'; // merge into adoptable Stylesheet
+import { registerComponents } from '@vanillaspa/web-components';
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import hostCss from '../stylesheets/host.css?inline';
 
-registerComponents({'error-404.sfc.html': `<template><h1>Error 404.</h1></template>`});
+if (!document.documentElement.lang) {
+    document.documentElement.lang = 'en';
+}
+
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const syncReducedMotion = () => {
+    document.documentElement.dataset.reducedMotion = String(reducedMotionQuery.matches);
+};
+syncReducedMotion();
+reducedMotionQuery.addEventListener('change', syncReducedMotion);
+
+// 2. Zugängliche Live-Region für Boot-Status und Fehler erzeugen
+function createBootAnnouncer() {
+    const el = document.createElement('div');
+    el.id = 'app-boot-status';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
+    // Visuell verborgen, für Screenreader lesbar
+    el.style.cssText = [
+        'position:fixed',
+        'width:1px',
+        'height:1px',
+        'overflow:hidden',
+        'clip-path:inset(50%)',
+        'white-space:nowrap'
+    ].join(';');
+
+    return {
+        announce(message, assertive = false) {
+            el.setAttribute('aria-live', assertive ? 'assertive' : 'polite');
+            el.textContent = '';
+            // Kurzer Tick hilft Screenreadern, identische oder aufeinanderfolgende Texte zuverlässig vorzulesen
+            requestAnimationFrame(() => {
+                el.textContent = message;
+            });
+        },
+        mount() {
+            if (!el.isConnected) {
+                document.body.appendChild(el);
+            }
+        }
+    };
+}
+
+const announcer = createBootAnnouncer();
+announcer.mount();
+announcer.announce('Anwendung wird initialisiert.');
+
+await registerComponents({
+    'error-404.sfc.html': `<template><h1>Error 404.</h1></template>`
+});
 
 const globalSheet = new CSSStyleSheet();
 globalSheet.replaceSync(hostCss.replaceAll(':root', ':host')); // patch known Tailwind issue with :root selector in shadow DOM
@@ -32,6 +73,8 @@ const modulesToLoad = [
     { load: () => import('@vanillaspa/sqlite-database') }
 ]
 
+let failedModules = 0;
+
 try {
     const results = await Promise.allSettled( // Promise.allSettled saves from blocking on error
         modulesToLoad.map(m => m.load())
@@ -39,7 +82,9 @@ try {
 
     results.forEach((result, index) => {
         if (result.status === 'rejected') {
-            return console.error('Error loading module ${index}:', result.reason);
+            failedModules += 1;
+            console.error(`Error loading module ${index}:`, result.reason);
+            return;
         }
 
         const mod = result.value;
@@ -49,7 +94,29 @@ try {
         }
     });
 } catch (error) {
+    failedModules += 1;
     console.error('Critical error during module initialization:', error);
 } finally {
-    document.body.replaceChildren(document.createElement(rootElement));
+    const appEl = document.createElement(rootElement);
+    document.body.replaceChildren(appEl);
+
+    // Announcer nach replaceChildren wieder einhängen
+    announcer.mount();
+
+    if (failedModules > 0) {
+        announcer.announce(
+            `Anwendung gestartet, aber ${failedModules} Modul(e) konnten nicht geladen werden.`,
+            true
+        );
+    } else {
+        announcer.announce('Anwendung bereit.');
+    }
+
+    // Fokus sauber auf die Root-App legen, falls noch nichts fokussiert ist
+    if (!document.activeElement || document.activeElement === document.body) {
+        if (!appEl.hasAttribute('tabindex')) {
+            appEl.setAttribute('tabindex', '-1');
+        }
+        appEl.focus({ preventScroll: true });
+    }
 };

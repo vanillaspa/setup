@@ -14,10 +14,10 @@
 </template>
 
 <script>
-    const host = shadowDocument.host;
-    const notice = shadowDocument.querySelector(".fallback-notice");
-    const pathEl = shadowDocument.querySelector(".fallback-path");
-    const dismissBtn = shadowDocument.querySelector(".dismiss-fallback");
+    const host = this;
+    const notice = shadowRoot.querySelector(".fallback-notice");
+    const pathEl = shadowRoot.querySelector(".fallback-path");
+    const dismissBtn = shadowRoot.querySelector(".dismiss-fallback");
 
     dismissBtn.addEventListener("click", () => {
         const { fallbackPath, ...rest } = host.state || {};

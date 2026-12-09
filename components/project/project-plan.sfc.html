@@ -7,13 +7,13 @@
     </nav>
     <div id="tab">
         <slot>
-            <p>Zum Planen bite zuerst Fachereignisse unter Templates und dann Regeln unter Rules erstellen.</p>
+            <p>Zum Planen bitte zuerst Fachereignisse unter Templates und dann Regeln unter Rules erstellen.</p>
         </slot>
     </div>
 </template>
 
 <script>
-    const links = shadowDocument.querySelectorAll(".nav-link");
+    const links = shadowRoot.querySelectorAll(".nav-link");
     links.forEach((a) => {
         a.addEventListener("click", (e) => {
             e.preventDefault();
@@ -27,8 +27,8 @@
         });
     });
 
-    shadowDocument.querySelector(".nav-link.active")?.classList.remove("active");
-    for (let a of shadowDocument.querySelectorAll('.nav-link')) {
+    shadowRoot.querySelector(".nav-link.active")?.classList.remove("active");
+    for (let a of shadowRoot.querySelectorAll('.nav-link')) {
         if (location.pathname.includes(a.getAttribute("href"))) {
             a.classList.add("active");
             break;

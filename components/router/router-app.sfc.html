@@ -28,6 +28,9 @@
         };
     })(window.history); // patching history.pushState to fire pushstate Event
 
+    console.log("shadowRoot === this.shadowRoot ?", shadowRoot === this.shadowRoot);
+    console.log("this.shadowRoot.host === this ?", this.shadowRoot.host === this);
+
     const _sitemap = {
         "/": "project-home",
         "/plan": "project-plan",
@@ -36,16 +39,27 @@
         "/plan/templates": "project-templates",
         "/plan/rules": "project-rules",
     };
-    const hamburger = shadowDocument.querySelector("router-hamburger");
-    const navMenu = shadowDocument.querySelector(".nav-menu");
-    const main = shadowDocument.querySelector("main");
-    const create404 = () => document.createElement("error-404");
+    const host = this;
+    const bus = window.eventbus;
+    const main = shadowRoot.querySelector("main");
+    const hamburger = shadowRoot.querySelector("router-hamburger");
+    const navMenu = shadowRoot.querySelector(".nav-menu");
+    const navLinksCache = [...shadowRoot.querySelectorAll(".nav-link")].map((link) => ({
+        link,
+        href: link.getAttribute("href")
+    }));
 
-    function applyFallbackA11y(el, fallbackPath) {
-        if (!el || !fallbackPath) return;
-        el.state = { ...(el.state || {}), fallbackPath};
-        el.setAttribute("role", "status");
-        el.setAttribute("aria-live", "polite");
+    function updateActiveNavLink() {
+        const currentPath = location.pathname;
+        for (const { link, href } of navLinksCache) {
+            const isActive = Boolean(href) && currentPath.includes(href);
+            link.classList.toggle("active", isActive);
+            if (isActive) {
+                link.setAttribute("aria-current", "page");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        }
     }
 
     function setMenuOpen(isOpen) {
@@ -54,9 +68,27 @@
         hamburger.setAttribute("aria-expanded", String(isOpen));
     }
 
-    function normalizeSlashes(pathname) {
-        const parts = String(pathname || "").split("/").filter(Boolean);
-        return parts.length ? `/${parts.join("/")}` : "/";
+    hamburger.addEventListener("click", function onHamburgerClicked(e) {
+        e.preventDefault();
+        setMenuOpen(!navMenu.classList.contains("open"));
+    });
+
+    shadowRoot.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", function onLinkClicked(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const anchor = e.currentTarget;
+            let targetPath = anchor.classList.contains("active") ? "/" : anchor.getAttribute("href");
+            setMenuOpen(false);
+            history.pushState(null, null, targetPath);
+        });
+    });
+
+    function applyFallbackA11y(el, fallbackPath) {
+        if (!el || !fallbackPath) return;
+        el.state = { ...(el.state || {}), fallbackPath };
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
     }
 
     function findMatchingSitemapPath(pathname) {
@@ -68,6 +100,13 @@
         }
         return Object.hasOwn(_sitemap, "/") ? "/" : null;
     }
+
+    function normalizeSlashes(pathname) {
+        const parts = String(pathname || "").split("/").filter(Boolean);
+        return parts.length ? `/${parts.join("/")}` : "/";
+    }
+
+    const create404 = () => document.createElement("error-404");
 
     function createElementTree(pathname) {
         if (!pathname) return create404();
@@ -123,49 +162,32 @@
         return root;
     }
 
-    function updateActiveNavLink() {
-        shadowDocument.querySelectorAll(".nav-link").forEach((link) => {
-            const isActive = location.pathname.includes(link.getAttribute("href"));
-            link.classList.toggle("active", isActive);
-            if (isActive) {
-                link.setAttribute("aria-current", "page");
-            } else {
-                link.removeAttribute("aria-current");
-            }
-        });
+    function renderRoute(e) {
+        main.setAttribute("aria-busy", "true");
+        let pathname = e.detail?.path ? e.detail.path : location.pathname;
+        console.debug(`rendering ${pathname}`);
+        let nestedElement = createElementTree(pathname);
+        if (!nestedElement) {
+            main.setAttribute("aria-busy", "false");
+            return
+        };
+        main.replaceChildren(nestedElement);
+        updateActiveNavLink();
+        main.setAttribute("aria-busy", "false");
     }
 
-    hamburger.addEventListener("click", function onHamburgerClicked(e) {
-        e.preventDefault();
-        setMenuOpen(!navMenu.classList.contains("open"));
-    });
+    addEventListener("popstate", renderRoute);
+    addEventListener("pushstate", renderRoute);
 
-    shadowDocument.querySelectorAll("a").forEach(link => {
-        link.addEventListener("click", function onLinkClicked(e) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            const anchor = e.currentTarget;
-            let targetPath = anchor.classList.contains("active") ? "/" : anchor.getAttribute("href");
-            setMenuOpen(false);
-            history.pushState(null, null, targetPath);
-        });
-    });
+    if (bus) {
+        bus.addEventListener("router:start", renderRoute, host);
+    } else {
+        renderRoute();
+    }
 
-    ["popstate", "pushstate", "routerloaded"].forEach((eventType) => {
-        addEventListener(eventType, function onHistory(e) {
-            main.setAttribute("aria-busy", "true");
-            let nestedElement = createElementTree(location.pathname);
-            if (!nestedElement) {
-                main.setAttribute("aria-busy", "false");
-                return
-            };
-            main.replaceChildren(nestedElement);
-            updateActiveNavLink();
-            main.setAttribute("aria-busy", "false");
-        });
-    });
-
-    dispatchEvent(new Event('routerloaded'));
+    window.eventbus.dispatchEvent(new CustomEvent('router:start', {
+        detail: { path: location.pathname }
+    }));
 </script>
 
 <style>
@@ -180,7 +202,7 @@
         --text-muted: #cce89a;
         --text-faint: #7aaa50;
         display: block;
-        font-family: 'Inter Variable', monospace;
+        font-family: 'Inter Variable', Consolas, 'Courier New', Courier, monaco, monospace;
     }
 
     header {
@@ -233,9 +255,17 @@
                 }
 
                 ul {
+                    /* display: flex;
+                    flex-flow: row nowrap; */
                     list-style: none;
                     margin: 0;
                     padding: 0;
+                    /* 
+                    li {
+                        border-bottom: 30px solid transparent;
+                        border-left: 20px solid transparent;
+                        border-top: 30px solid transparent
+                    } */
                 }
 
                 li+li {

@@ -1,0 +1,337 @@
+<!-- eventbus-showcase.sfc.html -> <eventbus-showcase> -->
+<template>
+  <section class="eb-showcase" aria-labelledby="eb-title">
+    <header class="eb-header">
+      <h2 id="eb-title">EventBus Test, Showcase &amp; Doku</h2>
+      <p class="eb-lead">
+        Demonstriert $O(1)$-Routing pro <code>HTMLElement</code>-Kontext (<code>shadowDocument.host</code>),
+        Broadcasts, gezieltes Entfernen und automatisches Aufräumen bei <code>component:disconnected</code>.
+      </p>
+    </header>
+
+    <div class="eb-grid">
+      <article class="eb-card" aria-label="Interaktiver Test">
+        <h3>1. Live-Test</h3>
+
+        <div class="eb-actions" role="group" aria-label="EventBus Aktionen">
+          <button type="button" data-action="register">Listener registrieren</button>
+          <button type="button" data-action="dispatch-scoped">Scoped Dispatch (dieser Host)</button>
+          <button type="button" data-action="dispatch-broadcast">Broadcast (ohne Kontext)</button>
+          <button type="button" data-action="remove-one">Einzelnen Listener entfernen</button>
+          <button type="button" data-action="clear-all">Alle Listener (Host) entfernen</button>
+          <button type="button" data-action="reset-log">Log leeren</button>
+        </div>
+
+        <dl class="eb-metrics" aria-live="polite">
+          <div>
+            <dt>Aktive Listener (Host)</dt>
+            <dd data-bind="listenerCount">0</dd>
+          </div>
+          <div>
+            <dt>Empfangene Events</dt>
+            <dd data-bind="receivedCount">0</dd>
+          </div>
+          <div>
+            <dt>Letztes Event</dt>
+            <dd data-bind="lastEvent">–</dd>
+          </div>
+        </dl>
+
+        <div class="eb-log-wrap">
+          <h4>Event-Protokoll</h4>
+          <ul class="eb-log" data-bind="logList" role="log" aria-live="polite"></ul>
+        </div>
+      </article>
+
+      <aside class="eb-card eb-docs" aria-label="Kurz-Dokumentation">
+        <h3>2. Architektur-Kurzreferenz</h3>
+        <ul>
+          <li>
+            <strong>Kontext = <code>shadowDocument.host</code>:</strong> Jeder Listener wird an das Host-<code>HTMLElement</code> gebunden; im Handler gilt <code>this === host</code>.
+          </li>
+          <li>
+            <strong>$O(1)$-Indexierung:</strong> <code>contextListeners</code> und <code>contextRefs</code> (beide <code>WeakMap</code>) speichern die exakte <code>WeakRef</code> für <code>(host, type)</code> ohne lineare Scans in <code>typeIndex</code>.
+          </li>
+          <li>
+            <strong>Gezielt vs. Broadcast:</strong> <code>dispatchEvent(ev, host)</code> trifft gezielt <code>host</code>; ohne Kontext-Argument greift der Target-Fallback bzw. Broadcast über <code>typeIndex.get(ev.type)</code>.
+          </li>
+          <li>
+            <strong>GC &amp; Lifecycle:</strong> <code>WeakMap</code>/<code>WeakRef</code> verhindern Memory Leaks; <code>disconnectedCallback</code> feuert <code>component:disconnected</code> und räumt den Host sofort ab.
+          </li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+</template>
+
+<script>
+  const EVENT_TYPE = 'showcase:ping';
+  const host = shadowDocument.host;
+
+  let dynamicCounter = 0;
+  const activeListeners = [];
+
+  const countEl = shadowDocument.querySelector('[data-bind="listenerCount"]');
+  const recvEl = shadowDocument.querySelector('[data-bind="receivedCount"]');
+  const lastEl = shadowDocument.querySelector('[data-bind="lastEvent"]');
+  const logEl = shadowDocument.querySelector('[data-bind="logList"]');
+
+  function currentState() {
+    return host.state ?? {
+      listenerCount: 0,
+      receivedCount: 0,
+      lastEvent: '–',
+      logs: []
+    };
+  }
+
+  function patchState(patch) {
+    host.state = {
+      ...currentState(),
+      ...patch
+    };
+  }
+
+  function appendLog(message) {
+    const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+    const prevLogs = currentState().logs ?? [];
+    patchState({
+      logs: [`[${time}] ${message}`, ...prevLogs].slice(0, 20)
+    });
+  }
+
+  // Runtime-Render-Hook: wird nach setup() und bei jeder Änderung von host.state aufgerufen
+  host.render = (state) => {
+    const view = state ?? currentState();
+    if (countEl) countEl.textContent = String(view.listenerCount ?? 0);
+    if (recvEl) recvEl.textContent = String(view.receivedCount ?? 0);
+    if (lastEl) lastEl.textContent = view.lastEvent ?? '–';
+
+    if (logEl) {
+      logEl.replaceChildren(
+        ...(view.logs ?? []).map((entry) => {
+          const li = document.createElement('li');
+          li.textContent = entry;
+          return li;
+        })
+      );
+    }
+  };
+
+  function createHandler(label) {
+    return function onPing(event) {
+      const boundToHost = this === host;
+      const prev = currentState();
+      const nextReceived = (prev.receivedCount ?? 0) + 1;
+      const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+      const entry = `[${time}] Empfangen "${event.type}" via [${label}] | this===host: ${boundToHost} | detail: ${JSON.stringify(event.detail ?? null)}`;
+
+      patchState({
+        receivedCount: nextReceived,
+        lastEvent: `${event.type} (${label})`,
+        logs: [entry, ...(prev.logs ?? [])].slice(0, 20)
+      });
+    };
+  }
+
+  function handleRegister() {
+    const bus = window.eventbus;
+    if (!bus) return appendLog('FEHLER: window.eventbus nicht gefunden.');
+
+    dynamicCounter += 1;
+    const label = `Handler #${dynamicCounter}`;
+    const fn = createHandler(label);
+
+    bus.addEventListener(EVENT_TYPE, fn, host);
+    activeListeners.push({ label, fn });
+
+    const prev = currentState();
+    const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+    patchState({
+      listenerCount: activeListeners.length,
+      logs: [`[${time}] Registriert: ${label} für "${EVENT_TYPE}" auf <${host.localName}>.`, ...(prev.logs ?? [])].slice(0, 20)
+    });
+  }
+
+  function handleDispatch(scoped) {
+    const bus = window.eventbus;
+    if (!bus) return appendLog('FEHLER: window.eventbus nicht gefunden.');
+
+    const ev = new CustomEvent(EVENT_TYPE, {
+      detail: {
+        mode: scoped ? 'scoped' : 'broadcast',
+        source: host.localName,
+        seq: (currentState().receivedCount ?? 0) + 1
+      }
+    });
+
+    if (scoped) {
+      bus.dispatchEvent(ev, host);
+      appendLog(`Gesendet (scoped an Host): "${EVENT_TYPE}"`);
+    } else {
+      bus.dispatchEvent(ev);
+      appendLog(`Gesendet (Broadcast ohne Kontext): "${EVENT_TYPE}"`);
+    }
+  }
+
+  function handleRemoveOne() {
+    const bus = window.eventbus;
+    if (!bus) return appendLog('FEHLER: window.eventbus nicht gefunden.');
+
+    const entry = activeListeners.pop();
+    if (!entry) return appendLog('Hinweis: Kein aktiver Listener zum Entfernen vorhanden.');
+
+    bus.removeEventListener(EVENT_TYPE, entry.fn, host);
+    const prev = currentState();
+    const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+    patchState({
+      listenerCount: activeListeners.length,
+      logs: [`[${time}] Entfernt: ${entry.label} für "${EVENT_TYPE}".`, ...(prev.logs ?? [])].slice(0, 20)
+    });
+  }
+
+  function handleClearAll() {
+    const bus = window.eventbus;
+    if (!bus) return appendLog('FEHLER: window.eventbus nicht gefunden.');
+
+    bus.removeAllEventListeners(host);
+    activeListeners.length = 0;
+    const prev = currentState();
+    const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+    patchState({
+      listenerCount: 0,
+      logs: [`[${time}] Alle Listener über removeAllEventListeners(host) entfernt.`, ...(prev.logs ?? [])].slice(0, 20)
+    });
+  }
+
+  shadowDocument.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+
+    const action = btn.dataset.action;
+    if (action === 'register') handleRegister();
+    else if (action === 'dispatch-scoped') handleDispatch(true);
+    else if (action === 'dispatch-broadcast') handleDispatch(false);
+    else if (action === 'remove-one') handleRemoveOne();
+    else if (action === 'clear-all') handleClearAll();
+    else if (action === 'reset-log') patchState({ logs: [] });
+  });
+
+  // Initialzustand + erster Demo-Listener
+  host.state = {
+    listenerCount: 0,
+    receivedCount: 0,
+    lastEvent: '–',
+    logs: []
+  };
+  handleRegister();
+</script>
+
+<style>
+  :host {
+    display: block;
+    font-family: system-ui, sans-serif;
+  }
+
+  .eb-showcase {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+  }
+
+  .eb-header h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  .eb-lead {
+    margin: 0;
+    color: #4b5563;
+    font-size: 0.92rem;
+  }
+
+  .eb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+
+  .eb-card {
+    padding: 0.875rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fafafa;
+  }
+
+  .eb-card h3,
+  .eb-card h4 {
+    margin: 0 0 0.6rem;
+    font-size: 1rem;
+  }
+
+  .eb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .eb-actions button {
+    padding: 0.4rem 0.65rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #ffffff;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+
+  .eb-actions button:hover {
+    background: #f1f5f9;
+  }
+
+  .eb-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    margin: 0 0 0.85rem;
+  }
+
+  .eb-metrics div {
+    padding: 0.5rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+  }
+
+  .eb-metrics dt {
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+
+  .eb-metrics dd {
+    margin: 0.2rem 0 0;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  .eb-log {
+    margin: 0;
+    padding-left: 1.1rem;
+    max-height: 180px;
+    overflow: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .eb-docs ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+</style>
