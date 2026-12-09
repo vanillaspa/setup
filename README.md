@@ -4,7 +4,7 @@ A minimal, modern starter for WebComponents-based single page applications using
 
 This repository demonstrates how to build a real browser-first app with:
 - standard HTML custom elements in `.sfc.html` single file components
-- shadow DOM-based component isolation with `shadowDocument`
+- shadow DOM-based component isolation with `shadowRoot`
 - `@vanillaspa/event-bus` for app-wide messaging
 - `@vanillaspa/sqlite-database` backed by OPFS and web workers
 - fast Vite development and HTTPS support
@@ -14,6 +14,11 @@ This repository demonstrates how to build a real browser-first app with:
 ## Why this boilerplate?
 
 Vanilla SPA is designed for developers who want more control than a framework offers, without losing modern app capabilities.
+
+```js
+  console.log("shadowRoot === this.shadowRoot ?", shadowRoot === this.shadowRoot); // true
+  console.log("this.shadowRoot.host === this ?", this.shadowRoot.host === this); // true
+```
 
 It is:
 - small and dependency-light
@@ -90,7 +95,7 @@ A custom element named `<app-start>` can live at `components/app/app-start.sfc.h
 
 ## Runtime APIs
 
-- `shadowDocument` – the private shadow DOM scope for each component
+- `shadowRoot` – the private shadow DOM scope for each component
 - `eventbus` – implements `EventTarget` with `addEventListener`, `removeEventListener`, and `dispatchEvent`
 - `sqlite` – includes `getWorkers`, `createDB`, `closeDB`, `deleteDB`, `executeQuery`, `executeStatement`, `uploadDB`, and `downloadDB`
 

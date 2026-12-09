@@ -4,7 +4,7 @@
     <header class="eb-header">
       <h2 id="eb-title">EventBus Test, Showcase &amp; Doku</h2>
       <p class="eb-lead">
-        Demonstriert $O(1)$-Routing pro <code>HTMLElement</code>-Kontext (<code>shadowDocument.host</code>),
+        Demonstriert $O(1)$-Routing pro <code>HTMLElement</code>-Kontext (<code>shadowRoot.host</code>),
         Broadcasts, gezieltes Entfernen und automatisches Aufräumen bei <code>component:disconnected</code>.
       </p>
     </header>
@@ -47,7 +47,7 @@
         <h3>2. Architektur-Kurzreferenz</h3>
         <ul>
           <li>
-            <strong>Kontext = <code>shadowDocument.host</code>:</strong> Jeder Listener wird an das Host-<code>HTMLElement</code> gebunden; im Handler gilt <code>this === host</code>.
+            <strong>Kontext = <code>shadowRoot.host</code>:</strong> Jeder Listener wird an das Host-<code>HTMLElement</code> gebunden; im Handler gilt <code>this === host</code>.
           </li>
           <li>
             <strong>$O(1)$-Indexierung:</strong> <code>contextListeners</code> und <code>contextRefs</code> (beide <code>WeakMap</code>) speichern die exakte <code>WeakRef</code> für <code>(host, type)</code> ohne lineare Scans in <code>typeIndex</code>.
@@ -66,15 +66,14 @@
 
 <script>
   const EVENT_TYPE = 'showcase:ping';
-  const host = shadowDocument.host;
 
   let dynamicCounter = 0;
   const activeListeners = [];
 
-  const countEl = shadowDocument.querySelector('[data-bind="listenerCount"]');
-  const recvEl = shadowDocument.querySelector('[data-bind="receivedCount"]');
-  const lastEl = shadowDocument.querySelector('[data-bind="lastEvent"]');
-  const logEl = shadowDocument.querySelector('[data-bind="logList"]');
+  const countEl = shadowRoot.querySelector('[data-bind="listenerCount"]');
+  const recvEl = shadowRoot.querySelector('[data-bind="receivedCount"]');
+  const lastEl = shadowRoot.querySelector('[data-bind="lastEvent"]');
+  const logEl = shadowRoot.querySelector('[data-bind="logList"]');
 
   function currentState() {
     return host.state ?? {
@@ -204,7 +203,7 @@
     });
   }
 
-  shadowDocument.addEventListener('click', (event) => {
+  shadowRoot.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;
 
