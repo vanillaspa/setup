@@ -38,5 +38,5 @@
     "preview": "npm run build && vite preview"
   },
   "type": "module",
-  "version": "2.2.0"
+  "version": "2.2.2"
 }

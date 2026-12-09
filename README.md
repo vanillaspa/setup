@@ -32,7 +32,7 @@ It is:
 
 ## Quick Start
 
-[Install git](https://git-scm.com/install/windows), start git bash inside your project folder and...
+Prerequisite: [Install git](https://git-scm.com/install/windows), start git bash inside your project folder and...
 
 ```bash
 git clone https://github.com/vanillaspa/boilerplate.git
@@ -45,6 +45,8 @@ npm run dev
 Then open:
 
 `https://localhost:5173`
+
+HTTPS will not be available if you don't provide for the `VITE_USE_SSL` flag in an .env file.
 
 ### Production build
 
@@ -92,7 +94,7 @@ See the [router-app](https://raw.githubusercontent.com/vanillaspa/setup/refs/hea
 ### Component location
 
 Place components under `components/`.
-A custom element named `<app-start>` can live at `components/app/app-start.sfc.html`, but the folder structure is flexible as long as the file name follows custom element conventions.
+A custom element named `<router-app>` can live at `components/router/router-app.sfc.html`, but the folder structure is flexible as long as the file name follows custom element conventions.
 
 ---
 
