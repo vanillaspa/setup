@@ -28,9 +28,6 @@
         };
     })(window.history); // patching history.pushState to fire pushstate Event
 
-    console.log("shadowRoot === this.shadowRoot ?", shadowRoot === this.shadowRoot);
-    console.log("this.shadowRoot.host === this ?", this.shadowRoot.host === this);
-
     const _sitemap = {
         "/": "project-home",
         "/plan": "project-plan",

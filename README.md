@@ -32,9 +32,12 @@ It is:
 
 ## Quick Start
 
+[Install git](https://git-scm.com/install/windows), start git bash inside your project folder and...
+
 ```bash
 git clone https://github.com/vanillaspa/boilerplate.git
 cd boilerplate
+touch .env && echo VITE_USE_SSL=true > .env
 npm install
 npm run dev
 ```
