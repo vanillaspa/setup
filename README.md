@@ -106,6 +106,34 @@ A custom element named `<router-app>` can live at `components/router/router-app.
 
 These APIs are exposed globally from the modules imported in `scripts/setup.js`.
 
+```mermaid
+flowchart TB
+    subgraph aussen["Outer world: host / this"]
+        H(["Host-Element"])
+        H1["data-state und host.state"]
+        H2["host.render = ..."]
+        H3["Events, z. B. component:disconnected"]
+        H --- H1
+        H --- H2
+        H --- H3
+    end
+    subgraph innen["Inner world: shadowRoot"]
+        S(["ShadowRoot"])
+        S1["Template-Markup"]
+        S2["Scoped Styles"]
+        S3["getElementById, querySelector"]
+        S --- S1
+        S --- S2
+        S --- S3
+    end
+    H <-->|"host.shadowRoot / shadowRoot.host"| S
+
+    classDef host fill:#fde68a,stroke:#b45309,color:#1f2937
+    classDef root fill:#99f6e4,stroke:#0f766e,color:#1f2937
+    class H,H1,H2,H3 host
+    class S,S1,S2,S3 root
+```
+
 ---
 
 ## Key features
