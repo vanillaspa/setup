@@ -72,7 +72,7 @@ npm run preview
   <img src="https://raw.githubusercontent.com/vanillaspa/setup/refs/heads/main/assets/demo.gif" alt="app-counter.sfc.html Live-Demo" width="720" />
 </p>
 
-This project uses `import.meta.glob('/src/components/**/*.sfc.html', { eager: true, query: '?raw' })` to register file-based components automatically.
+This project uses `import.meta.glob('/components/**/*.sfc.html', { eager: true, query: '?raw' })` to register file-based components automatically.
 
 ---
 
@@ -94,7 +94,7 @@ A custom element named `<app-start>` can live at `components/app/app-start.sfc.h
 - `eventbus` – implements `EventTarget` with `addEventListener`, `removeEventListener`, and `dispatchEvent`
 - `sqlite` – includes `getWorkers`, `createDB`, `closeDB`, `deleteDB`, `executeQuery`, `executeStatement`, `uploadDB`, and `downloadDB`
 
-These APIs are exposed globally from the modules imported in `src/main.js`.
+These APIs are exposed globally from the modules imported in `scripts/setup.js`.
 
 ---
 
