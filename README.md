@@ -21,6 +21,7 @@ It is:
 - AI-ready for prompt-driven component creation
 - built for offline-friendly local-first data access
 - compatible with Tailwind, global CSS, and modern browser runtime modules
+- A11y friendly
 
 ---
 
