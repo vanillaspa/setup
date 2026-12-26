@@ -65,6 +65,7 @@ npm run preview
 - `@vanillaspa/web-components` – mastering customElements and shadowRoot
 - `@vanillaspa/event-bus` – app-wide event messaging
 - `@vanillaspa/sqlite-database` – SQLite OPFS persistence with worker support
+- `pdfjs-dist` – local text extraction for PDF bank statements
 - HTTPS support via `@vitejs/plugin-basic-ssl`
 
 ---
@@ -147,6 +148,12 @@ flowchart TB
 - worker-based database pooling
 - built-in router example with `router-app`
 - HTTPS dev server support
+
+## Finance app
+
+The root route opens the finance dashboard. Accounts, categories, transactions, and monthly/yearly recurring expenses are stored in the browser's local SQLite database. Sparkasse and ING CSV exports can be imported with a reviewable preview; text-based PDFs are parsed locally with PDF.js. Imported transactions are categorized automatically where possible, and categories can be corrected before saving.
+
+PDF import requires selectable text and an explicit signed amount. Scanned/image-only PDFs and ambiguous unsigned amounts are rejected rather than guessed. Bank export columns can vary by account and export version, so review the preview before confirming. No statement file is uploaded to a server.
 - low complexity, high clarity
 
 ---

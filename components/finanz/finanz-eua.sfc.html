@@ -1,0 +1,310 @@
+<template>
+    <section class="transactions">
+        <header>
+            <div>
+                <h2>Einnahmen und Ausgaben</h2>
+                <p>Erfasse Buchungen oder prüfe importierte Umsätze.</p>
+            </div>
+            <label>
+                Ansicht
+                <select id="filter-type">
+                    <option value="all">Alle Buchungen</option>
+                    <option value="income">Nur Einnahmen</option>
+                    <option value="expense">Nur Ausgaben</option>
+                </select>
+            </label>
+        </header>
+
+        <form id="transaction-form">
+            <label>
+                Art
+                <select name="type" id="transaction-type" required>
+                    <option value="expense">Ausgabe</option>
+                    <option value="income">Einnahme</option>
+                </select>
+            </label>
+            <label>
+                Konto
+                <select name="account_id" id="transaction-account" required></select>
+            </label>
+            <label>
+                Kategorie
+                <select name="category_id" id="transaction-category" required></select>
+            </label>
+            <label>
+                Datum
+                <input name="date" type="date" required />
+            </label>
+            <label>
+                Betrag in EUR
+                <input name="amount" type="number" min="0.01" step="0.01" required />
+            </label>
+            <label class="description">
+                Beschreibung
+                <input name="description" maxlength="500" required />
+            </label>
+            <button type="submit">Buchung speichern</button>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Datum</th>
+                        <th scope="col">Beschreibung</th>
+                        <th scope="col">Konto</th>
+                        <th scope="col">Kategorie</th>
+                        <th scope="col">Art</th>
+                        <th scope="col">Betrag</th>
+                        <th scope="col">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody id="transaction-rows"></tbody>
+            </table>
+        </div>
+        <p id="empty-transactions" hidden>Noch keine Buchungen vorhanden.</p>
+    </section>
+</template>
+
+<style>
+    :host {
+        display: block;
+    }
+
+    .transactions > header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    h2 {
+        margin: 0;
+    }
+
+    .transactions > header p {
+        margin: 0.35rem 0 0;
+        color: #64748b;
+    }
+
+    form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+        border: 1px solid #dbe3ee;
+        border-radius: 0.75rem;
+        background: #fff;
+    }
+
+    label {
+        display: grid;
+        gap: 0.35rem;
+        color: #475569;
+        font-size: 0.9rem;
+    }
+
+    input,
+    select,
+    button {
+        min-height: 2.6rem;
+        padding: 0.5rem 0.65rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.45rem;
+        font: inherit;
+    }
+
+    button {
+        cursor: pointer;
+        align-self: end;
+        color: #fff;
+        background: #14532d;
+        border-color: #14532d;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+        border: 1px solid #dbe3ee;
+        border-radius: 0.75rem;
+        background: #fff;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    th,
+    td {
+        padding: 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    th {
+        color: #475569;
+        background: #f8fafc;
+        font-size: 0.85rem;
+    }
+
+    td.description-cell {
+        max-width: 300px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    td.income {
+        color: #15803d;
+        font-weight: 700;
+    }
+
+    td.expense {
+        color: #b91c1c;
+        font-weight: 700;
+    }
+
+    .delete-button {
+        min-height: 2rem;
+        color: #991b1b;
+        background: #fff;
+        border-color: #fecaca;
+    }
+
+    #empty-transactions {
+        padding: 1rem;
+        color: #64748b;
+    }
+
+    @media (max-width: 650px) {
+        .transactions > header {
+            align-items: start;
+            flex-direction: column;
+        }
+    }
+</style>
+
+<script>
+    const form = shadowRoot.querySelector('#transaction-form');
+    const rows = shadowRoot.querySelector('#transaction-rows');
+    const emptyMessage = shadowRoot.querySelector('#empty-transactions');
+    const typeSelect = shadowRoot.querySelector('#transaction-type');
+    const categorySelect = shadowRoot.querySelector('#transaction-category');
+    const accountSelect = shadowRoot.querySelector('#transaction-account');
+    const filterSelect = shadowRoot.querySelector('#filter-type');
+    let currentState = null;
+
+    function addOptions(select, options, selectedValue, placeholder) {
+        select.replaceChildren();
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = placeholder;
+        first.disabled = true;
+        select.append(first);
+
+        for (const option of options) {
+            const item = document.createElement('option');
+            item.value = String(option.id);
+            item.textContent = option.name;
+            select.append(item);
+        }
+
+        if (options.some((option) => String(option.id) === selectedValue)) {
+            select.value = selectedValue;
+        } else {
+            select.value = '';
+        }
+    }
+
+    function localDate() {
+        const date = new Date();
+        date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+        return date.toISOString().slice(0, 10);
+    }
+
+    function render(state) {
+        currentState = state || { accounts: [], categories: [], transactions: [] };
+        const type = typeSelect.value || 'expense';
+        const oldAccount = accountSelect.value;
+        const oldCategory = categorySelect.value;
+        const accounts = currentState.accounts || [];
+        const categories = (currentState.categories || []).filter((item) => item.type === type);
+
+        addOptions(
+            accountSelect,
+            accounts,
+            oldAccount,
+            accounts.length ? 'Konto auswählen' : 'Zuerst Konto anlegen'
+        );
+        addOptions(
+            categorySelect,
+            categories,
+            oldCategory,
+            categories.length ? 'Kategorie auswählen' : 'Keine Kategorie vorhanden'
+        );
+        if (!form.elements.date.value) form.elements.date.value = localDate();
+
+        rows.replaceChildren();
+        const filter = filterSelect.value || 'all';
+        const transactions = (currentState.transactions || []).filter((transaction) =>
+            filter === 'all' || transaction.type === filter
+        );
+
+        for (const transaction of transactions) {
+            const row = document.createElement('tr');
+            const dateCell = document.createElement('td');
+            dateCell.textContent = transaction.transaction_date;
+            const descriptionCell = document.createElement('td');
+            descriptionCell.className = 'description-cell';
+            descriptionCell.textContent = transaction.description;
+            const accountCell = document.createElement('td');
+            accountCell.textContent = transaction.account_name;
+            const categoryCell = document.createElement('td');
+            categoryCell.textContent = transaction.category_name;
+            const typeCell = document.createElement('td');
+            typeCell.textContent = transaction.type === 'income' ? 'Einnahme' : 'Ausgabe';
+            const amountCell = document.createElement('td');
+            amountCell.className = transaction.type;
+            amountCell.textContent = new Intl.NumberFormat('de-DE', {
+                style: 'currency',
+                currency: 'EUR'
+            }).format(transaction.amount_cents / 100);
+            const actionCell = document.createElement('td');
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.className = 'delete-button';
+            deleteButton.textContent = 'Löschen';
+            deleteButton.addEventListener('click', () => {
+                host.dispatchEvent(new CustomEvent('finance:delete-transaction', {
+                    detail: { id: transaction.id }
+                }));
+            });
+            actionCell.append(deleteButton);
+            row.append(dateCell, descriptionCell, accountCell, categoryCell, typeCell, amountCell, actionCell);
+            rows.append(row);
+        }
+
+        emptyMessage.hidden = transactions.length > 0;
+    }
+
+    host.render = render;
+
+    typeSelect.addEventListener('change', () => render(currentState));
+    filterSelect.addEventListener('change', () => render(currentState));
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        host.dispatchEvent(new CustomEvent('finance:save-transaction', {
+            detail: {
+                type: data.get('type'),
+                accountId: data.get('account_id'),
+                categoryId: data.get('category_id'),
+                date: data.get('date'),
+                amount: data.get('amount'),
+                description: data.get('description')
+            }
+        }));
+    });
+</script>

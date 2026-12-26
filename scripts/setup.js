@@ -8,8 +8,18 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 import hostCss from '../stylesheets/host.css?inline';
 
 if (!document.documentElement.lang) {
-    document.documentElement.lang = 'en';
+    document.documentElement.lang = 'de';
 }
+
+window.loadPdfjs = async () => {
+    const [pdfjs, worker] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+    ]);
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+    window.pdfjs = pdfjs;
+    return pdfjs;
+};
 
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const syncReducedMotion = () => {

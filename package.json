@@ -11,7 +11,8 @@
     "@vanillaspa/event-bus": "latest",
     "@vanillaspa/sqlite-database": "latest",
     "@vanillaspa/web-components": "latest",
-    "@vanillaspa/components-library": "latest"
+    "@vanillaspa/components-library": "latest",
+    "pdfjs-dist": "latest"
   },
   "keywords": [
     "CSS",

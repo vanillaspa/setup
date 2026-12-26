@@ -1,0 +1,185 @@
+<template>
+    <section>
+        <h1>Notizen</h1>
+        <form id="note-form">
+            <label>
+                Titel
+                <input name="title" maxlength="255" required />
+            </label>
+            <label>
+                Notiz
+                <textarea name="note" required></textarea>
+            </label>
+            <button type="submit">Notiz speichern</button>
+        </form>
+        <p id="status" role="status" aria-live="polite"></p>
+        <div id="notes" class="notes"></div>
+    </section>
+</template>
+
+<style>
+    :host {
+        display: block;
+        padding: 1rem;
+    }
+
+    section {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+    form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    label {
+        display: grid;
+        gap: 0.35rem;
+    }
+
+    input,
+    textarea,
+    button {
+        font: inherit;
+        padding: 0.6rem;
+    }
+
+    textarea {
+        min-height: 6rem;
+        resize: vertical;
+    }
+
+    .notes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: 1rem;
+    }
+
+    .note {
+        padding: 1rem;
+        border: 1px solid #b49738;
+        border-radius: 0.4rem;
+        overflow-wrap: anywhere;
+    }
+
+    .note h2 {
+        margin-top: 0;
+    }
+
+    .note footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    #status:empty {
+        display: none;
+    }
+</style>
+
+<script>
+    const DATABASE_NAME = 'notes';
+    const sqlite = window.sqlite;
+    const form = shadowRoot.querySelector('#note-form');
+    const notesContainer = shadowRoot.querySelector('#notes');
+    const status = shadowRoot.querySelector('#status');
+    const controller = new AbortController();
+
+    host.addEventListener('component:disconnected', () => controller.abort(), { once: true });
+
+    function showError(action, error) {
+        console.error(`SQLite notes: ${action} failed`, error);
+        status.textContent = `Fehler: ${error.message || error}`;
+    }
+
+    async function refreshNotes() {
+        const rows = await sqlite.executeQuery(
+            'SELECT id, title, note, created_at FROM notes ORDER BY id DESC;',
+            DATABASE_NAME
+        );
+        notesContainer.replaceChildren();
+
+        for (const [id, title, note, createdAt] of rows) {
+            const card = document.createElement('article');
+            card.className = 'note';
+
+            const heading = document.createElement('h2');
+            heading.textContent = title;
+
+            const text = document.createElement('p');
+            text.textContent = note;
+
+            const footer = document.createElement('footer');
+            const time = document.createElement('time');
+            time.textContent = createdAt;
+
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.textContent = 'Löschen';
+            deleteButton.addEventListener('click', async () => {
+                try {
+                    await sqlite.executeStatement(
+                        'DELETE FROM notes WHERE id = $1;',
+                        [id],
+                        DATABASE_NAME
+                    );
+                    await refreshNotes();
+                    status.textContent = 'Notiz gelöscht.';
+                } catch (error) {
+                    showError('Löschen', error);
+                }
+            }, { signal: controller.signal });
+
+            footer.append(time, deleteButton);
+            card.append(heading, text, footer);
+            notesContainer.append(card);
+        }
+
+        if (rows.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.textContent = 'Noch keine Notizen vorhanden.';
+            notesContainer.append(emptyMessage);
+        }
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const title = String(formData.get('title') || '').trim();
+        const note = String(formData.get('note') || '').trim();
+
+        if (!title || !note) {
+            status.textContent = 'Bitte Titel und Notiz ausfüllen.';
+            return;
+        }
+
+        try {
+            await sqlite.executeStatement(
+                'INSERT INTO notes (title, note) VALUES ($1, $2);',
+                [title, note],
+                DATABASE_NAME
+            );
+            form.reset();
+            await refreshNotes();
+            status.textContent = 'Notiz gespeichert.';
+        } catch (error) {
+            showError('Speichern', error);
+        }
+    }, { signal: controller.signal });
+
+    try {
+        if (!sqlite) throw new Error('Das SQLite-Modul ist nicht verfügbar.');
+        await sqlite.createDB(DATABASE_NAME);
+        await sqlite.executeQuery(
+            'CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, title VARCHAR(255), note TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT current_timestamp, updated_at TEXT NOT NULL DEFAULT current_timestamp);',
+            DATABASE_NAME
+        );
+        await refreshNotes();
+    } catch (error) {
+        showError('Initialisierung', error);
+    }
+</script>

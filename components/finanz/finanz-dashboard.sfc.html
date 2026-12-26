@@ -1,0 +1,1388 @@
+<template>
+    <section class="finance-app">
+        <header class="page-heading">
+            <div>
+                <p class="eyebrow">Persönliche Finanzen</p>
+                <h1>Finanzübersicht</h1>
+                <p class="muted">Deine Konten und Buchungen. Lokal in diesem Browser gespeichert.</p>
+            </div>
+        </header>
+
+        <nav class="view-nav" aria-label="Finanzbereiche">
+            <button type="button" data-view="overview" aria-current="page">Dashboard</button>
+            <button type="button" data-view="transactions">Einnahmen &amp; Ausgaben</button>
+            <button type="button" data-view="categories">Kategorien</button>
+            <button type="button" data-view="recurring">Regelmäßige Ausgaben</button>
+            <button type="button" data-view="accounts">Konten</button>
+            <button type="button" data-view="import">Kontoauszüge importieren</button>
+        </nav>
+
+        <p id="app-status" role="status" aria-live="polite"></p>
+
+        <section class="view" data-panel="overview">
+            <div class="summary-grid">
+                <article class="summary-card">
+                    <p>Einnahmen diesen Monat</p>
+                    <strong id="month-income">—</strong>
+                </article>
+                <article class="summary-card">
+                    <p>Ausgaben diesen Monat</p>
+                    <strong id="month-expenses">—</strong>
+                </article>
+                <article class="summary-card">
+                    <p>Kontostände gesamt</p>
+                    <strong id="total-balance">—</strong>
+                </article>
+                <article class="summary-card">
+                    <p>Fällige Ausgaben in 30 Tagen</p>
+                    <strong id="upcoming-total">—</strong>
+                </article>
+            </div>
+            <div class="overview-grid">
+                <article class="panel">
+                    <h2>Konten</h2>
+                    <div id="overview-accounts"></div>
+                </article>
+                <article class="panel">
+                    <h2>Regelmäßige Ausgaben</h2>
+                    <p class="muted">Geplante monatliche und jährliche Zahlungen; sie werden nicht automatisch gebucht.</p>
+                    <div id="overview-recurring"></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="view" data-panel="transactions" hidden>
+            <finanz-eua id="transaction-view"></finanz-eua>
+        </section>
+
+        <section class="view" data-panel="categories" hidden>
+            <article class="panel">
+                <h2>Kategorien verwalten</h2>
+                <form id="category-form" class="inline-form">
+                    <label>
+                        Name
+                        <input name="name" maxlength="80" required />
+                    </label>
+                    <label>
+                        Art
+                        <select name="type" required>
+                            <option value="expense">Ausgabenkategorie</option>
+                            <option value="income">Einnahmekategorie</option>
+                        </select>
+                    </label>
+                    <button type="submit">Kategorie hinzufügen</button>
+                </form>
+                <div id="category-list" class="management-list"></div>
+            </article>
+        </section>
+
+        <section class="view" data-panel="recurring" hidden>
+            <article class="panel">
+                <h2>Regelmäßige Ausgaben</h2>
+                <p class="muted">Lege monatliche oder jährliche Zahlungen mit ihrer nächsten Fälligkeit an.</p>
+                <form id="recurring-form" class="inline-form">
+                    <label>
+                        Bezeichnung
+                        <input name="name" maxlength="160" required />
+                    </label>
+                    <label>
+                        Betrag in EUR
+                        <input name="amount" type="number" min="0.01" step="0.01" required />
+                    </label>
+                    <label>
+                        Rhythmus
+                        <select name="frequency" required>
+                            <option value="monthly">Monatlich</option>
+                            <option value="yearly">Jährlich</option>
+                        </select>
+                    </label>
+                    <label>
+                        Nächste Fälligkeit
+                        <input name="next_due_date" type="date" required />
+                    </label>
+                    <label>
+                        Konto
+                        <select name="account_id" id="recurring-account" required></select>
+                    </label>
+                    <label>
+                        Kategorie
+                        <select name="category_id" id="recurring-category" required></select>
+                    </label>
+                    <button type="submit">Ausgabe planen</button>
+                </form>
+                <div id="recurring-list" class="management-list"></div>
+            </article>
+        </section>
+
+        <section class="view" data-panel="accounts" hidden>
+            <article class="panel">
+                <h2>Konten verwalten</h2>
+                <form id="account-form" class="inline-form">
+                    <label>
+                        Kontoname
+                        <input name="name" maxlength="100" required />
+                    </label>
+                    <label>
+                        Anfangsbestand in EUR
+                        <input name="opening_balance" type="number" step="0.01" value="0" required />
+                    </label>
+                    <button type="submit">Konto hinzufügen</button>
+                </form>
+                <div id="account-list" class="management-list"></div>
+            </article>
+        </section>
+
+        <section class="view" data-panel="import" hidden>
+            <article class="panel">
+                <h2>Kontoauszug importieren</h2>
+                <p class="muted">CSV-Exporte von Sparkasse und ING sowie textlesbare PDFs werden lokal verarbeitet. Vor dem Speichern kannst du die erkannten Buchungen prüfen und Kategorien zuordnen.</p>
+                <form id="import-form" class="inline-form">
+                    <label>
+                        Bank
+                        <select name="bank" id="import-bank" required>
+                            <option value="sparkasse">Sparkasse</option>
+                            <option value="ing">ING</option>
+                        </select>
+                    </label>
+                    <label>
+                        Zielkonto
+                        <select name="account_id" id="import-account" required></select>
+                    </label>
+                    <label class="file-label">
+                        Kontoauszug (CSV oder PDF)
+                        <input name="statement" id="statement-file" type="file" accept=".csv,.pdf,text/csv,application/pdf" required />
+                    </label>
+                    <button type="submit">Datei analysieren</button>
+                </form>
+                <p id="import-summary" class="muted"></p>
+                <div id="import-preview" class="table-wrap" hidden>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Datum</th>
+                                <th scope="col">Beschreibung</th>
+                                <th scope="col">Art</th>
+                                <th scope="col">Kategorie</th>
+                                <th scope="col">Betrag</th>
+                            </tr>
+                        </thead>
+                        <tbody id="import-rows"></tbody>
+                    </table>
+                    <button type="button" id="confirm-import" class="primary-button" disabled>Buchungen importieren</button>
+                </div>
+            </article>
+        </section>
+    </section>
+</template>
+
+<style>
+    :host {
+        display: block;
+        color: #172033;
+        font-family: Inter, system-ui, sans-serif;
+    }
+
+    .finance-app {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+        padding: clamp(1rem, 3vw, 2rem);
+    }
+
+    .page-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    h1,
+    h2,
+    p {
+        margin-top: 0;
+    }
+
+    h1 {
+        margin-bottom: 0.3rem;
+        font-size: clamp(1.7rem, 4vw, 2.4rem);
+    }
+
+    h2 {
+        margin-bottom: 1rem;
+        font-size: 1.2rem;
+    }
+
+    .eyebrow {
+        margin-bottom: 0.25rem;
+        color: #15803d;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .muted {
+        color: #64748b;
+    }
+
+    .view-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    button,
+    input,
+    select {
+        min-height: 2.65rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.5rem;
+        font: inherit;
+    }
+
+    button {
+        cursor: pointer;
+    }
+
+    .view-nav button {
+        color: #334155;
+        background: #fff;
+    }
+
+    .view-nav button[aria-current="page"] {
+        color: #fff;
+        background: #14532d;
+        border-color: #14532d;
+    }
+
+    .view {
+        padding-top: 1.25rem;
+    }
+
+    #app-status {
+        min-height: 1.3rem;
+        margin: 0.75rem 0 0;
+        color: #166534;
+    }
+
+    #app-status.error {
+        color: #b91c1c;
+    }
+
+    #app-status.warning {
+        color: #92400e;
+    }
+
+    #app-status:empty {
+        display: none;
+    }
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 1rem;
+    }
+
+    .summary-card,
+    .panel {
+        padding: 1.15rem;
+        border: 1px solid #dbe3ee;
+        border-radius: 0.8rem;
+        background: #fff;
+        box-shadow: 0 3px 14px rgb(15 23 42 / 4%);
+    }
+
+    .summary-card p {
+        margin-bottom: 0.6rem;
+        color: #64748b;
+    }
+
+    .summary-card strong {
+        font-size: clamp(1.3rem, 3vw, 1.7rem);
+    }
+
+    .overview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+
+    .inline-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 0.75rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.65rem;
+        background: #f8fafc;
+    }
+
+    label {
+        display: grid;
+        flex: 1 1 180px;
+        gap: 0.35rem;
+        color: #475569;
+        font-size: 0.9rem;
+    }
+
+    label.file-label {
+        flex-basis: 260px;
+    }
+
+    .inline-form button,
+    .primary-button {
+        color: #fff;
+        background: #14532d;
+        border-color: #14532d;
+    }
+
+    .management-list {
+        display: grid;
+        gap: 0.6rem;
+    }
+
+    .management-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.6rem;
+    }
+
+    .management-row p {
+        margin: 0.2rem 0 0;
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+
+    .management-row .danger-button {
+        color: #991b1b;
+        background: #fff;
+        border-color: #fecaca;
+        white-space: nowrap;
+    }
+
+    .account-balance {
+        font-weight: 700;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+        margin-bottom: 1rem;
+        border: 1px solid #dbe3ee;
+        border-radius: 0.65rem;
+        background: #fff;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    th,
+    td {
+        padding: 0.7rem;
+        border-bottom: 1px solid #e2e8f0;
+        vertical-align: top;
+    }
+
+    th {
+        color: #475569;
+        background: #f8fafc;
+        white-space: nowrap;
+    }
+
+    td.import-description {
+        min-width: 220px;
+        max-width: 420px;
+        overflow-wrap: anywhere;
+    }
+
+    td.income {
+        color: #15803d;
+        font-weight: 700;
+    }
+
+    td.expense {
+        color: #b91c1c;
+        font-weight: 700;
+    }
+
+    #confirm-import {
+        margin: 0 0 1rem 1rem;
+    }
+
+    #confirm-import:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    @media (max-width: 640px) {
+        .management-row {
+            align-items: start;
+        }
+    }
+</style>
+
+<script>
+    const DATABASE_NAME = 'finance';
+    const sqlite = window.sqlite;
+    const status = shadowRoot.querySelector('#app-status');
+    const transactionView = shadowRoot.querySelector('#transaction-view');
+    const recurringForm = shadowRoot.querySelector('#recurring-form');
+    const categoryForm = shadowRoot.querySelector('#category-form');
+    const accountForm = shadowRoot.querySelector('#account-form');
+    const importForm = shadowRoot.querySelector('#import-form');
+    const importFile = shadowRoot.querySelector('#statement-file');
+    const importButton = shadowRoot.querySelector('#confirm-import');
+    const importPreview = shadowRoot.querySelector('#import-preview');
+    const importRowsElement = shadowRoot.querySelector('#import-rows');
+    const importSummary = shadowRoot.querySelector('#import-summary');
+    const controller = new AbortController();
+    let categories = [];
+    let accounts = [];
+    let importRows = [];
+    let importAccountId = null;
+
+    host.addEventListener('component:disconnected', () => controller.abort(), { once: true });
+
+    function setStatus(message, isError = false) {
+        status.textContent = message;
+        status.classList.toggle('error', isError);
+        status.classList.remove('warning');
+    }
+
+    function setWarning(message) {
+        status.textContent = message;
+        status.classList.remove('error');
+        status.classList.add('warning');
+    }
+
+    function showError(action, error) {
+        console.error(`Finanz-App: ${action} fehlgeschlagen`, error);
+        setStatus(`${action} fehlgeschlagen: ${error.message || error}`, true);
+    }
+
+    function query(sql) {
+        return sqlite.executeQuery(sql, DATABASE_NAME);
+    }
+
+    function statement(sql, values = []) {
+        return sqlite.executeStatement(sql, values, DATABASE_NAME);
+    }
+
+    async function selectRows(sql, columns) {
+        const rows = await query(sql);
+        return rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+    }
+
+    function formatCents(value) {
+        return new Intl.NumberFormat('de-DE', {
+            style: 'currency',
+            currency: 'EUR'
+        }).format((Number(value) || 0) / 100);
+    }
+
+    function parseCents(value, allowNegative = false) {
+        const amount = Number(String(value).trim().replace(',', '.'));
+        if (!Number.isFinite(amount) || (!allowNegative && amount <= 0)) {
+            throw new Error('Bitte einen gültigen Betrag eingeben.');
+        }
+        const cents = Math.round(amount * 100);
+        if (!Number.isSafeInteger(cents) || (!allowNegative && cents <= 0)) {
+            throw new Error('Der Betrag ist zu groß oder kleiner als ein Cent.');
+        }
+        return cents;
+    }
+
+    function localDate(date = new Date()) {
+        const value = new Date(date);
+        value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
+        return value.toISOString().slice(0, 10);
+    }
+
+    function parseDate(value) {
+        const input = String(value || '').trim();
+        let year;
+        let month;
+        let day;
+        let match = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (match) {
+            [, year, month, day] = match;
+        } else {
+            match = input.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+            if (!match) return null;
+            [, day, month, year] = match;
+            if (year.length === 2) year = `${Number(year) > 50 ? '19' : '20'}${year}`;
+        }
+
+        const parsedYear = Number(year);
+        const parsedMonth = Number(month);
+        const parsedDay = Number(day);
+        const date = new Date(Date.UTC(parsedYear, parsedMonth - 1, parsedDay));
+        if (
+            date.getUTCFullYear() !== parsedYear ||
+            date.getUTCMonth() !== parsedMonth - 1 ||
+            date.getUTCDate() !== parsedDay
+        ) return null;
+        return `${String(parsedYear).padStart(4, '0')}-${String(parsedMonth).padStart(2, '0')}-${String(parsedDay).padStart(2, '0')}`;
+    }
+
+    function parseBankAmount(value) {
+        let input = String(value || '').trim().replace(/[\u00a0\u202f€]/g, '').replace(/EUR/gi, '').replace(/\s/g, '');
+        if (!input) return null;
+        let sign = 1;
+        if (/[−-]/.test(input) || /^\(.*\)$/.test(input)) sign = -1;
+        input = input.replace(/[+\-−()]/g, '');
+        const comma = input.lastIndexOf(',');
+        const dot = input.lastIndexOf('.');
+        if (comma > dot) {
+            input = input.replace(/\./g, '').replace(',', '.');
+        } else if (dot > comma && comma >= 0) {
+            input = input.replace(/,/g, '');
+        } else if (comma >= 0) {
+            input = input.replace(',', '.');
+        }
+        const amount = Number(input);
+        if (!Number.isFinite(amount)) return null;
+        const cents = sign * Math.round(amount * 100);
+        return Number.isSafeInteger(cents) ? cents : null;
+    }
+
+    function normalizeHeader(value) {
+        return String(value || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+    }
+
+    function findHeaderIndex(headers, candidates) {
+        const normalized = headers.map(normalizeHeader);
+        for (const candidate of candidates) {
+            const index = normalized.indexOf(normalizeHeader(candidate));
+            if (index >= 0) return index;
+        }
+        for (const candidate of candidates) {
+            const index = normalized.findIndex((header) => header.includes(normalizeHeader(candidate)));
+            if (index >= 0) return index;
+        }
+        return -1;
+    }
+
+    function detectDelimiter(text) {
+        const lines = text.split(/\r?\n/).filter((line) => line.trim()).slice(0, 20);
+        const counts = new Map([[';', 0], [',', 0], ['\t', 0], ['|', 0]]);
+        for (const line of lines) {
+            let quoted = false;
+            for (let index = 0; index < line.length; index += 1) {
+                const char = line[index];
+                if (char === '"' && line[index + 1] === '"' && quoted) {
+                    index += 1;
+                } else if (char === '"') {
+                    quoted = !quoted;
+                } else if (!quoted && counts.has(char)) {
+                    counts.set(char, counts.get(char) + 1);
+                }
+            }
+        }
+        return [...counts].sort((left, right) => right[1] - left[1])[0][0];
+    }
+
+    function parseCsv(text) {
+        const input = text.replace(/^\uFEFF/, '');
+        const delimiter = detectDelimiter(input);
+        const rows = [];
+        let row = [];
+        let field = '';
+        let quoted = false;
+
+        for (let index = 0; index < input.length; index += 1) {
+            const char = input[index];
+            if (char === '"' && quoted && input[index + 1] === '"') {
+                field += '"';
+                index += 1;
+            } else if (char === '"') {
+                quoted = !quoted;
+            } else if (!quoted && char === delimiter) {
+                row.push(field.trim());
+                field = '';
+            } else if (!quoted && (char === '\n' || char === '\r')) {
+                if (char === '\r' && input[index + 1] === '\n') index += 1;
+                row.push(field.trim());
+                if (row.some((cell) => cell !== '')) rows.push(row);
+                row = [];
+                field = '';
+            } else {
+                field += char;
+            }
+        }
+
+        row.push(field.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+        if (quoted) throw new Error('Die CSV-Datei enthält ein nicht geschlossenes Anführungszeichen.');
+        return rows;
+    }
+
+    function parseCsvTransactions(text) {
+        const rows = parseCsv(text);
+        const dateHeaders = ['Buchungstag', 'Buchungsdatum', 'Buchung', 'Datum', 'Booking date', 'Date', 'Valutadatum', 'Valuta'];
+        const amountHeaders = ['Betrag in EUR', 'Betrag', 'Umsatz', 'Amount'];
+        const debitHeaders = ['Soll', 'Lastschrift'];
+        const creditHeaders = ['Haben', 'Gutschrift'];
+        const descriptionHeaders = [
+            'Buchungstext',
+            'Verwendungszweck',
+            'Begünstigter/Zahlungspflichtiger',
+            'Beguenstigter/Zahlungspflichtiger',
+            'Auftraggeber/Empfänger',
+            'Auftraggeber/Empfaenger',
+            'Empfänger',
+            'Empfaenger',
+            'Auftraggeber',
+            'Beschreibung',
+            'Text'
+        ];
+        const headerIndex = rows.findIndex((row) =>
+            findHeaderIndex(row, dateHeaders) >= 0 &&
+            (findHeaderIndex(row, amountHeaders) >= 0 ||
+                (findHeaderIndex(row, debitHeaders) >= 0 && findHeaderIndex(row, creditHeaders) >= 0))
+        );
+        if (headerIndex < 0) {
+            throw new Error('CSV-Format nicht erkannt. Erwartet werden Buchungsdatum und Betrag oder Soll/Haben-Spalten.');
+        }
+
+        const headers = rows[headerIndex];
+        const dateIndex = findHeaderIndex(headers, dateHeaders);
+        const amountIndex = findHeaderIndex(headers, amountHeaders);
+        const debitIndex = findHeaderIndex(headers, debitHeaders);
+        const creditIndex = findHeaderIndex(headers, creditHeaders);
+        const descriptionIndices = [...new Set(
+            descriptionHeaders.map((candidate) => findHeaderIndex(headers, [candidate])).filter((index) => index >= 0)
+        )];
+        if (descriptionIndices.length === 0) {
+            throw new Error('In der CSV-Datei wurde keine Beschreibungsspalte erkannt.');
+        }
+
+        const transactions = [];
+        for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+            const row = rows[rowIndex];
+            if (row.every((cell) => !cell.trim())) continue;
+            const date = parseDate(row[dateIndex]);
+            if (!date) {
+                if (row[dateIndex]) throw new Error(`Ungültiges Datum in CSV-Zeile ${rowIndex + 1}: ${row[dateIndex]}`);
+                continue;
+            }
+
+            let cents;
+            if (amountIndex >= 0) {
+                cents = parseBankAmount(row[amountIndex]);
+            } else {
+                const debit = parseBankAmount(row[debitIndex]);
+                const credit = parseBankAmount(row[creditIndex]);
+                cents = debit ? -Math.abs(debit) : credit ? Math.abs(credit) : null;
+            }
+            if (cents === null || cents === 0) {
+                throw new Error(`Betrag fehlt oder ist ungültig in CSV-Zeile ${rowIndex + 1}.`);
+            }
+
+            const description = descriptionIndices
+                .map((index) => row[index] || '')
+                .map((value) => value.trim())
+                .filter(Boolean)
+                .filter((value, index, values) => values.indexOf(value) === index)
+                .join(' — ');
+            transactions.push({
+                date,
+                description: description || 'Ohne Buchungstext',
+                type: cents > 0 ? 'income' : 'expense',
+                amount_cents: Math.abs(cents)
+            });
+        }
+
+        if (transactions.length === 0) throw new Error('Die CSV-Datei enthält keine erkennbaren Buchungen.');
+        return transactions;
+    }
+
+    async function extractPdfLines(file) {
+        const pdfjs = window.pdfjs || await window.loadPdfjs();
+        if (!pdfjs) throw new Error('Der PDF-Parser ist nicht verfügbar.');
+        const documentTask = pdfjs.getDocument({ data: await file.arrayBuffer() });
+        const lines = [];
+        try {
+            const pdf = await documentTask.promise;
+            for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                const page = await pdf.getPage(pageNumber);
+                const content = await page.getTextContent();
+                const rowsByY = new Map();
+                for (const item of content.items) {
+                    if (!('str' in item) || !item.str.trim()) continue;
+                    const y = Math.round(item.transform[5] / 2) * 2;
+                    const row = rowsByY.get(y) || [];
+                    row.push({ x: item.transform[4], text: item.str });
+                    rowsByY.set(y, row);
+                }
+                const pageLines = [...rowsByY.entries()]
+                    .sort((left, right) => right[0] - left[0])
+                    .map(([, row]) => row.sort((left, right) => left.x - right.x).map((item) => item.text).join(' ').trim())
+                    .filter(Boolean);
+                lines.push(...pageLines);
+            }
+        } finally {
+            await documentTask.destroy();
+        }
+        return lines;
+    }
+
+    function parsePdfTransactions(lines) {
+        const datePattern = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4})\s*(.*)$/;
+        const signedAmountPattern = /[+\-−]\s*(?:\d{1,3}(?:[.\s]\d{3})+|\d+)[,.]\d{2}|(?:\d{1,3}(?:[.\s]\d{3})+|\d+)[,.]\d{2}\s*[+\-−]/g;
+        const candidates = [];
+        let current = null;
+
+        function finishCandidate() {
+            if (!current) return;
+            if (/^\s*[-–—]?\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s*$/.test(current.text)) {
+                current = null;
+                return;
+            }
+            const amountMatches = [...current.text.matchAll(signedAmountPattern)];
+            if (amountMatches.length === 0) {
+                if (!/^\s*[-–—]?\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s*$/.test(current.text)) {
+                    throw new Error(`PDF-Buchung vom ${current.date} hat keinen eindeutig vorzeichenbehafteten Betrag.`);
+                }
+                current = null;
+                return;
+            }
+
+            const amountMatch = amountMatches.at(-1);
+            const cents = parseBankAmount(amountMatch[0]);
+            if (cents === null || cents === 0) {
+                throw new Error(`PDF-Betrag für ${current.date} konnte nicht gelesen werden.`);
+            }
+            const description = current.text
+                .replace(amountMatch[0], ' ')
+                .replace(/\bEUR\b|€/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            candidates.push({
+                date: current.date,
+                description: description || 'Ohne Buchungstext',
+                type: cents > 0 ? 'income' : 'expense',
+                amount_cents: Math.abs(cents)
+            });
+            current = null;
+        }
+
+        for (const line of lines) {
+            const match = line.match(datePattern);
+            if (match && parseDate(match[1])) {
+                finishCandidate();
+                current = { date: parseDate(match[1]), text: match[2] };
+            } else if (current) {
+                current.text += ` ${line}`;
+            }
+        }
+        finishCandidate();
+        if (candidates.length === 0) {
+            throw new Error('Keine Buchungen mit lesbarem Datum und vorzeichenbehaftetem Betrag im PDF gefunden. Gescannte PDFs werden nicht unterstützt.');
+        }
+        return candidates;
+    }
+
+    function suggestedCategoryId(type, description) {
+        const text = description.toLocaleLowerCase('de-DE');
+        const suggestions = type === 'income'
+            ? [['Gehalt', /gehalt|lohn|salary/], ['Sonstige Einnahmen', /erstattung|gutschrift|kindergeld/]]
+            : [
+                ['Wohnen', /miete|hausgeld|wohnung/],
+                ['Lebensmittel', /rewe|aldi|lidl|edeka|lebensmittel|supermarkt/],
+                ['Mobilität', /tankstelle|bahn|ticket|mobilitat|mobilität/],
+                ['Versicherung', /versicherung|versicherungsschutz/],
+                ['Nebenkosten', /strom|gas|wasser|internet/],
+                ['Freizeit', /kino|restaurant|freizeit|streaming/]
+            ];
+        for (const [name, pattern] of suggestions) {
+            if (pattern.test(text)) {
+                const match = categories.find((category) =>
+                    category.type === type && category.name.toLocaleLowerCase('de-DE').includes(name.toLocaleLowerCase('de-DE'))
+                );
+                if (match) return match.id;
+            }
+        }
+        return categories.find((category) =>
+            category.type === type && category.name.toLocaleLowerCase('de-DE').includes('sonstig')
+        )?.id || categories.find((category) => category.type === type)?.id || '';
+    }
+
+    function addSelectOptions(select, options, selected, placeholder) {
+        select.replaceChildren();
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = placeholder;
+        first.disabled = true;
+        select.append(first);
+        for (const option of options) {
+            const element = document.createElement('option');
+            element.value = String(option.id);
+            element.textContent = option.name;
+            select.append(element);
+        }
+        select.value = options.some((option) => String(option.id) === String(selected)) ? String(selected) : '';
+    }
+
+    function renderCategories() {
+        const container = shadowRoot.querySelector('#category-list');
+        container.replaceChildren();
+        for (const category of categories) {
+            const row = document.createElement('div');
+            row.className = 'management-row';
+            const details = document.createElement('div');
+            const name = document.createElement('strong');
+            name.textContent = category.name;
+            const type = document.createElement('p');
+            type.textContent = category.type === 'income' ? 'Einnahmen' : 'Ausgaben';
+            details.append(name, type);
+            row.append(details);
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'danger-button';
+            remove.textContent = category.usage_count > 0 ? 'In Verwendung' : 'Löschen';
+            remove.disabled = category.usage_count > 0;
+            remove.addEventListener('click', async () => {
+                try {
+                    await statement('DELETE FROM categories WHERE id = $1;', [category.id]);
+                    await refreshAll();
+                    setStatus('Kategorie gelöscht.');
+                } catch (error) {
+                    showError('Kategorie löschen', error);
+                }
+            }, { signal: controller.signal });
+            row.append(remove);
+            container.append(row);
+        }
+    }
+
+    function renderAccounts() {
+        const accountSelects = [
+            shadowRoot.querySelector('#recurring-account'),
+            shadowRoot.querySelector('#import-account')
+        ];
+        for (const select of accountSelects) {
+            const selected = select.value;
+            addSelectOptions(select, accounts, selected, accounts.length ? 'Konto auswählen' : 'Zuerst Konto anlegen');
+        }
+        const recurringCategory = shadowRoot.querySelector('#recurring-category');
+        const selectedCategory = recurringCategory.value;
+        const expenseCategories = categories.filter((category) => category.type === 'expense');
+        addSelectOptions(
+            recurringCategory,
+            expenseCategories,
+            selectedCategory,
+            expenseCategories.length ? 'Kategorie auswählen' : 'Zuerst Kategorie anlegen'
+        );
+
+        const container = shadowRoot.querySelector('#account-list');
+        const overview = shadowRoot.querySelector('#overview-accounts');
+        container.replaceChildren();
+        overview.replaceChildren();
+        for (const account of accounts) {
+            const row = document.createElement('div');
+            row.className = 'management-row';
+            const details = document.createElement('div');
+            const name = document.createElement('strong');
+            name.textContent = account.name;
+            const opening = document.createElement('p');
+            opening.textContent = `Anfangsbestand: ${formatCents(account.opening_balance_cents)}`;
+            details.append(name, opening);
+            const balance = document.createElement('span');
+            balance.className = 'account-balance';
+            balance.textContent = formatCents(account.balance_cents);
+            row.append(details, balance);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'danger-button';
+            remove.textContent = 'Konto löschen';
+            remove.addEventListener('click', async () => {
+                try {
+                    const usage = await statement(
+                        'SELECT (SELECT COUNT(*) FROM transactions WHERE account_id = $1) + (SELECT COUNT(*) FROM recurring_expenses WHERE account_id = $1) AS count;',
+                        [account.id]
+                    );
+                    if (usage[0].count > 0) throw new Error('Das Konto hat Buchungen oder geplante Ausgaben und kann nicht gelöscht werden.');
+                    await statement('DELETE FROM accounts WHERE id = $1;', [account.id]);
+                    await refreshAll();
+                    setStatus('Konto gelöscht.');
+                } catch (error) {
+                    showError('Konto löschen', error);
+                }
+            }, { signal: controller.signal });
+            row.append(remove);
+            container.append(row);
+
+            const summaryRow = document.createElement('div');
+            summaryRow.className = 'management-row';
+            const summaryName = document.createElement('strong');
+            summaryName.textContent = account.name;
+            const summaryBalance = document.createElement('span');
+            summaryBalance.textContent = formatCents(account.balance_cents);
+            summaryRow.append(summaryName, summaryBalance);
+            overview.append(summaryRow);
+        }
+        if (accounts.length === 0) {
+            container.textContent = 'Noch keine Konten vorhanden.';
+            overview.textContent = 'Lege zuerst ein Konto an.';
+        }
+    }
+
+    function renderRecurring(recurring) {
+        const container = shadowRoot.querySelector('#recurring-list');
+        const overview = shadowRoot.querySelector('#overview-recurring');
+        container.replaceChildren();
+        overview.replaceChildren();
+        const today = localDate();
+        const limit = new Date();
+        limit.setDate(limit.getDate() + 30);
+        const dueBefore = localDate(limit);
+        let upcomingTotal = 0;
+
+        for (const item of recurring) {
+            const row = document.createElement('div');
+            row.className = 'management-row';
+            const details = document.createElement('div');
+            const name = document.createElement('strong');
+            name.textContent = item.name;
+            const summary = document.createElement('p');
+            summary.textContent = `${item.frequency === 'monthly' ? 'Monatlich' : 'Jährlich'} · ${item.category_name} · ${item.account_name} · nächste Fälligkeit ${item.next_due_date}`;
+            details.append(name, summary);
+            const amount = document.createElement('span');
+            amount.className = 'account-balance';
+            amount.textContent = formatCents(item.amount_cents);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'danger-button';
+            remove.textContent = 'Löschen';
+            remove.addEventListener('click', async () => {
+                try {
+                    await statement('DELETE FROM recurring_expenses WHERE id = $1;', [item.id]);
+                    await refreshAll();
+                    setStatus('Regelmäßige Ausgabe gelöscht.');
+                } catch (error) {
+                    showError('Ausgabe löschen', error);
+                }
+            }, { signal: controller.signal });
+            row.append(details, amount, remove);
+            container.append(row);
+
+            if (item.next_due_date >= today && item.next_due_date <= dueBefore) {
+                upcomingTotal += Number(item.amount_cents);
+                const overviewRow = document.createElement('div');
+                overviewRow.className = 'management-row';
+                const overviewName = document.createElement('strong');
+                overviewName.textContent = `${item.name} · ${item.next_due_date}`;
+                const overviewAmount = document.createElement('span');
+                overviewAmount.textContent = formatCents(item.amount_cents);
+                overviewRow.append(overviewName, overviewAmount);
+                overview.append(overviewRow);
+            }
+        }
+
+        if (recurring.length === 0) container.textContent = 'Noch keine regelmäßigen Ausgaben geplant.';
+        if (overview.childElementCount === 0) overview.textContent = 'In den nächsten 30 Tagen sind keine Ausgaben fällig.';
+        shadowRoot.querySelector('#upcoming-total').textContent = formatCents(upcomingTotal);
+    }
+
+    async function refreshAll() {
+        const [categoryRows, accountRows, transactionRows, recurringRows, monthTotals] = await Promise.all([
+            selectRows(
+                'SELECT c.id, c.name, c.type, (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id) + (SELECT COUNT(*) FROM recurring_expenses r WHERE r.category_id = c.id) AS usage_count FROM categories c ORDER BY c.type, c.name;',
+                ['id', 'name', 'type', 'usage_count']
+            ),
+            selectRows(
+                'SELECT a.id, a.name, a.opening_balance_cents, a.opening_balance_cents + COALESCE(SUM(CASE WHEN t.type = \'income\' THEN t.amount_cents ELSE -t.amount_cents END), 0) AS balance_cents FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id GROUP BY a.id ORDER BY a.name;',
+                ['id', 'name', 'opening_balance_cents', 'balance_cents']
+            ),
+            selectRows(
+                'SELECT t.id, t.transaction_date, t.type, t.amount_cents, t.description, t.category_id, t.account_id, c.name AS category_name, a.name AS account_name FROM transactions t JOIN categories c ON c.id = t.category_id JOIN accounts a ON a.id = t.account_id ORDER BY t.transaction_date DESC, t.id DESC LIMIT 500;',
+                ['id', 'transaction_date', 'type', 'amount_cents', 'description', 'category_id', 'account_id', 'category_name', 'account_name']
+            ),
+            selectRows(
+                'SELECT r.id, r.name, r.amount_cents, r.frequency, r.next_due_date, r.category_id, r.account_id, c.name AS category_name, a.name AS account_name FROM recurring_expenses r JOIN categories c ON c.id = r.category_id JOIN accounts a ON a.id = r.account_id ORDER BY r.next_due_date;',
+                ['id', 'name', 'amount_cents', 'frequency', 'next_due_date', 'category_id', 'account_id', 'category_name', 'account_name']
+            ),
+            statement(
+                'SELECT type, SUM(amount_cents) AS total FROM transactions WHERE substr(transaction_date, 1, 7) = $1 GROUP BY type;',
+                [localDate().slice(0, 7)]
+            )
+        ]);
+
+        categories = categoryRows;
+        accounts = accountRows;
+        renderCategories();
+        renderAccounts();
+        renderRecurring(recurringRows);
+        transactionView.state = {
+            categories,
+            accounts,
+            transactions: transactionRows
+        };
+
+        const totals = Object.fromEntries(monthTotals.map((item) => [item.type, Number(item.total)]));
+        shadowRoot.querySelector('#month-income').textContent = formatCents(totals.income || 0);
+        shadowRoot.querySelector('#month-expenses').textContent = formatCents(totals.expense || 0);
+        shadowRoot.querySelector('#total-balance').textContent = formatCents(
+            accounts.reduce((sum, account) => sum + Number(account.balance_cents), 0)
+        );
+        if (recurringRows.length === 0) {
+            shadowRoot.querySelector('#upcoming-total').textContent = formatCents(0);
+        }
+    }
+
+    function clearImportPreview() {
+        importRows = [];
+        importAccountId = null;
+        importRowsElement.replaceChildren();
+        importPreview.hidden = true;
+        importButton.disabled = true;
+        importSummary.textContent = '';
+    }
+
+    function renderImportPreview() {
+        importRowsElement.replaceChildren();
+        for (const item of importRows) {
+            const row = document.createElement('tr');
+            const date = document.createElement('td');
+            date.textContent = item.date;
+            const description = document.createElement('td');
+            description.className = 'import-description';
+            description.textContent = item.description;
+            const type = document.createElement('td');
+            type.textContent = item.type === 'income' ? 'Einnahme' : 'Ausgabe';
+            type.className = item.type;
+            const categoryCell = document.createElement('td');
+            const categorySelect = document.createElement('select');
+            categorySelect.setAttribute('aria-label', `Kategorie für ${item.description}`);
+            const choices = categories.filter((category) => category.type === item.type);
+            addSelectOptions(categorySelect, choices, item.category_id, 'Kategorie auswählen');
+            categorySelect.addEventListener('change', () => {
+                item.category_id = Number(categorySelect.value);
+                importButton.disabled = importRows.some((entry) => !entry.category_id);
+            });
+            categoryCell.append(categorySelect);
+            const amount = document.createElement('td');
+            amount.className = item.type;
+            amount.textContent = formatCents(item.amount_cents);
+            row.append(date, description, type, categoryCell, amount);
+            importRowsElement.append(row);
+        }
+        importPreview.hidden = false;
+        importButton.disabled = importRows.length === 0 || importRows.some((entry) => !entry.category_id);
+    }
+
+    function findSuggestedCategory(type, description) {
+        return suggestedCategoryId(type, description);
+    }
+
+    async function hashText(value) {
+        if (!crypto.subtle) throw new Error('Sichere lokale Dateiprüfung ist in diesem Browserkontext nicht verfügbar.');
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+        return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function analyzeStatement(file) {
+        if (file.size > 25 * 1024 * 1024) throw new Error('Dateien über 25 MB werden nicht importiert.');
+        const extension = file.name.split('.').at(-1).toLowerCase();
+        let transactions;
+        if (extension === 'csv' || file.type === 'text/csv') {
+            const content = await file.arrayBuffer();
+            let text;
+            try {
+                text = new TextDecoder('utf-8', { fatal: true }).decode(content);
+            } catch {
+                text = new TextDecoder('windows-1252').decode(content);
+            }
+            transactions = parseCsvTransactions(text);
+        } else if (extension === 'pdf' || file.type === 'application/pdf') {
+            transactions = parsePdfTransactions(await extractPdfLines(file));
+        } else {
+            throw new Error('Bitte eine CSV- oder PDF-Datei auswählen.');
+        }
+
+        if (transactions.length > 5000) throw new Error('Der Auszug enthält mehr als 5.000 Buchungen. Bitte teile die Datei auf.');
+        const selectedAccountId = shadowRoot.querySelector('#import-account').value;
+        if (!selectedAccountId) throw new Error('Bitte zuerst ein Zielkonto auswählen.');
+        importAccountId = Number(selectedAccountId);
+        const occurrences = new Map();
+        importRows = [];
+        for (const item of transactions) {
+            const normalizedDescription = item.description
+                .normalize('NFKC')
+                .toLocaleLowerCase('de-DE')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const fingerprint = `${importAccountId}|${item.date}|${item.type}|${item.amount_cents}|${normalizedDescription}`;
+            const occurrence = occurrences.get(fingerprint) || 0;
+            occurrences.set(fingerprint, occurrence + 1);
+            importRows.push({
+                ...item,
+                category_id: findSuggestedCategory(item.type, item.description),
+                import_key: await hashText(`${fingerprint}|${occurrence}`)
+            });
+        }
+        renderImportPreview();
+        importSummary.textContent = `${transactions.length} Buchungen aus ${shadowRoot.querySelector('#import-bank').selectedOptions[0].textContent} erkannt. Bitte Vorschau und Kategorien vor dem Import prüfen.`;
+    }
+
+    for (const button of shadowRoot.querySelectorAll('.view-nav button')) {
+        button.addEventListener('click', () => {
+            for (const panel of shadowRoot.querySelectorAll('[data-panel]')) {
+                panel.hidden = panel.dataset.panel !== button.dataset.view;
+            }
+            for (const navButton of shadowRoot.querySelectorAll('.view-nav button')) {
+                if (navButton === button) navButton.setAttribute('aria-current', 'page');
+                else navButton.removeAttribute('aria-current');
+            }
+        }, { signal: controller.signal });
+    }
+
+    categoryForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(categoryForm);
+        const name = String(data.get('name') || '').trim();
+        const type = String(data.get('type') || '');
+        try {
+            if (!name || !['income', 'expense'].includes(type)) throw new Error('Bitte einen gültigen Namen und Typ auswählen.');
+            await statement('INSERT INTO categories (name, type) VALUES ($1, $2);', [name, type]);
+            categoryForm.reset();
+            await refreshAll();
+            setStatus('Kategorie hinzugefügt.');
+        } catch (error) {
+            showError('Kategorie speichern', error);
+        }
+    }, { signal: controller.signal });
+
+    accountForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(accountForm);
+        const name = String(data.get('name') || '').trim();
+        try {
+            if (!name) throw new Error('Bitte einen Kontonamen eingeben.');
+            const openingBalance = parseCents(data.get('opening_balance'), true);
+            await statement(
+                'INSERT INTO accounts (name, opening_balance_cents) VALUES ($1, $2);',
+                [name, openingBalance]
+            );
+            accountForm.reset();
+            accountForm.elements.opening_balance.value = '0';
+            await refreshAll();
+            setStatus('Konto hinzugefügt.');
+        } catch (error) {
+            showError('Konto speichern', error);
+        }
+    }, { signal: controller.signal });
+
+    recurringForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(recurringForm);
+        const name = String(data.get('name') || '').trim();
+        const accountId = Number(data.get('account_id'));
+        const categoryId = Number(data.get('category_id'));
+        const frequency = String(data.get('frequency') || '');
+        const dueDate = parseDate(data.get('next_due_date'));
+        try {
+            if (!name || !dueDate || !['monthly', 'yearly'].includes(frequency)) {
+                throw new Error('Bitte alle Felder der regelmäßigen Ausgabe korrekt ausfüllen.');
+            }
+            if (!accounts.some((account) => account.id === accountId)) throw new Error('Bitte ein gültiges Konto auswählen.');
+            if (!categories.some((category) => category.id === categoryId && category.type === 'expense')) {
+                throw new Error('Bitte eine gültige Ausgabenkategorie auswählen.');
+            }
+            const amount = parseCents(data.get('amount'));
+            await statement(
+                'INSERT INTO recurring_expenses (name, amount_cents, frequency, next_due_date, account_id, category_id) VALUES ($1, $2, $3, $4, $5, $6);',
+                [name, amount, frequency, dueDate, accountId, categoryId]
+            );
+            recurringForm.reset();
+            recurringForm.elements.next_due_date.value = localDate();
+            await refreshAll();
+            setStatus('Regelmäßige Ausgabe geplant.');
+        } catch (error) {
+            showError('Ausgabe planen', error);
+        }
+    }, { signal: controller.signal });
+
+    transactionView.addEventListener('finance:save-transaction', async (event) => {
+        const { type, accountId, categoryId, date, amount, description } = event.detail;
+        try {
+            const parsedDate = parseDate(date);
+            const account = accounts.find((item) => item.id === Number(accountId));
+            const category = categories.find((item) => item.id === Number(categoryId) && item.type === type);
+            if (!parsedDate || !account || !category || !['income', 'expense'].includes(type)) {
+                throw new Error('Bitte Datum, Konto, Kategorie und Buchungsart prüfen.');
+            }
+            const cents = parseCents(amount);
+            const cleanDescription = String(description || '').trim();
+            if (!cleanDescription) throw new Error('Bitte eine Beschreibung eingeben.');
+            await statement(
+                'INSERT INTO transactions (account_id, category_id, transaction_date, type, amount_cents, description) VALUES ($1, $2, $3, $4, $5, $6);',
+                [account.id, category.id, parsedDate, type, cents, cleanDescription]
+            );
+            transactionView.shadowRoot.querySelector('#transaction-form').reset();
+            transactionView.shadowRoot.querySelector('input[name="date"]').value = localDate();
+            await refreshAll();
+            setStatus('Buchung gespeichert.');
+        } catch (error) {
+            showError('Buchung speichern', error);
+        }
+    }, { signal: controller.signal });
+
+    transactionView.addEventListener('finance:delete-transaction', async (event) => {
+        try {
+            await statement('DELETE FROM transactions WHERE id = $1;', [Number(event.detail.id)]);
+            await refreshAll();
+            setStatus('Buchung gelöscht.');
+        } catch (error) {
+            showError('Buchung löschen', error);
+        }
+    }, { signal: controller.signal });
+
+    importFile.addEventListener('change', clearImportPreview, { signal: controller.signal });
+    shadowRoot.querySelector('#import-account').addEventListener('change', clearImportPreview, { signal: controller.signal });
+    shadowRoot.querySelector('#import-bank').addEventListener('change', clearImportPreview, { signal: controller.signal });
+
+    importForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearImportPreview();
+        const file = importFile.files[0];
+        if (!file) {
+            setStatus('Bitte eine Kontoauszugsdatei auswählen.', true);
+            return;
+        }
+        try {
+            setStatus('Kontoauszug wird lokal analysiert …');
+            await analyzeStatement(file);
+            setStatus('');
+        } catch (error) {
+            clearImportPreview();
+            showError('Import vorbereiten', error);
+        }
+    }, { signal: controller.signal });
+
+    importButton.addEventListener('click', async () => {
+        if (!importRows.length || !importAccountId) return;
+        importButton.disabled = true;
+        let imported = 0;
+        let duplicates = 0;
+        try {
+            await query('BEGIN;');
+            try {
+                for (const item of importRows) {
+                    const result = await statement(
+                        'INSERT OR IGNORE INTO transactions (account_id, category_id, transaction_date, type, amount_cents, description, import_key) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;',
+                        [
+                            importAccountId,
+                            Number(item.category_id),
+                            item.date,
+                            item.type,
+                            item.amount_cents,
+                            item.description,
+                            item.import_key
+                        ]
+                    );
+                    if (result.length > 0) imported += 1;
+                    else duplicates += 1;
+                }
+                await query('COMMIT;');
+            } catch (error) {
+                await query('ROLLBACK;');
+                throw error;
+            }
+            clearImportPreview();
+            importForm.reset();
+            await refreshAll();
+            setStatus(`${imported} Buchungen importiert; ${duplicates} Duplikate übersprungen.`);
+        } catch (error) {
+            importButton.disabled = false;
+            showError('Buchungen importieren', error);
+        }
+    }, { signal: controller.signal });
+
+    async function initialize() {
+        if (!sqlite) throw new Error('Das SQLite-Modul ist nicht verfügbar.');
+        let storageMessage = '';
+        if (!sqlite.getWorkers().has(DATABASE_NAME)) {
+            storageMessage = await sqlite.createDB(DATABASE_NAME);
+        }
+        await query(`
+            CREATE TABLE IF NOT EXISTS accounts (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE,
+                opening_balance_cents INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT current_timestamp
+            );
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+                UNIQUE(name, type)
+            );
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY,
+                account_id INTEGER NOT NULL,
+                category_id INTEGER NOT NULL,
+                transaction_date TEXT NOT NULL,
+                type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                description TEXT NOT NULL,
+                import_key TEXT UNIQUE,
+                created_at TEXT NOT NULL DEFAULT current_timestamp
+            );
+            CREATE TABLE IF NOT EXISTS recurring_expenses (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                frequency TEXT NOT NULL CHECK (frequency IN ('monthly', 'yearly')),
+                next_due_date TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                category_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL DEFAULT current_timestamp
+            );
+        `);
+
+        const defaultCategories = [
+            ['Gehalt', 'income'],
+            ['Sonstige Einnahmen', 'income'],
+            ['Wohnen', 'expense'],
+            ['Lebensmittel', 'expense'],
+            ['Mobilität', 'expense'],
+            ['Versicherung', 'expense'],
+            ['Nebenkosten', 'expense'],
+            ['Freizeit', 'expense'],
+            ['Sonstige Ausgaben', 'expense']
+        ];
+        for (const [name, type] of defaultCategories) {
+            await statement('INSERT OR IGNORE INTO categories (name, type) VALUES ($1, $2);', [name, type]);
+        }
+
+        const [[accountCount]] = await query('SELECT COUNT(*) FROM accounts;');
+        if (accountCount === 0) {
+            await statement('INSERT INTO accounts (name, opening_balance_cents) VALUES ($1, 0);', ['Girokonto']);
+        }
+        recurringForm.elements.next_due_date.value = localDate();
+        await refreshAll();
+        if (storageMessage.includes('transient database')) {
+            setWarning('Achtung: OPFS ist nicht verfügbar. Die Daten liegen nur vorübergehend im Speicher und sind nach dem Neuladen möglicherweise verloren.');
+        }
+    }
+
+    initialize().catch((error) => showError('Finanz-App initialisieren', error));
+</script>

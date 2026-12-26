@@ -9,9 +9,7 @@
             <router-hamburger aria-expanded="false" aria-controls="router-nav-menu"></router-hamburger>
             <nav id="router-nav-menu" class="nav-menu" aria-label="Hauptnavigation">
                 <ul>
-                    <li><a href="/plan" class="nav-link">Plan</a></li>
-                    <li><a href="/execute" class="nav-link">Execute</a></li>
-                    <li><a href="/monitor" class="nav-link">Monitor</a></li>
+                    <li><a href="/" class="nav-link">Finanzen</a></li>
                 </ul>
             </nav>
         </div>
@@ -29,12 +27,7 @@
     })(window.history); // patching history.pushState to fire pushstate Event
 
     const _sitemap = {
-        "/": "project-home",
-        "/plan": "project-plan",
-        "/execute": "project-execute",
-        "/monitor": "project-monitor",
-        "/plan/templates": "project-templates",
-        "/plan/rules": "project-rules",
+        "/": "finanz-dashboard"
     };
     const bus = window.eventbus;
     const main = shadowRoot.querySelector("main");
